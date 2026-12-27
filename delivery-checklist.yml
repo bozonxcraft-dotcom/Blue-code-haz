@@ -1,0 +1,47 @@
+# delivery-checklist.yml — Blue Codet (Guía v7.5 §16.3)
+# status: done | na | pending
+# blocking: true  -> debe estar done, o na con reason
+# blocking: false -> puede quedar pending, pero con reason
+version: 7.5
+app: Blue Codet
+app_version: 0.6.3
+items:
+  - { id: briefing_assumptions,     blocking: true,  status: done,    reason: "", evidence: "PROJECT.md y docs/adr/001-arquitectura-offline-pwa.md", text: "Entregada la sección Supuestos / Para corregir" }
+  - { id: secrets_out_of_code,      blocking: true,  status: done,    reason: "", evidence: ".gitignore ignora .env*; sin API keys ni backend (grep src/ public/)", text: "Sin secretos en código; .env ignorado; rotación definida" }
+  - { id: server_side_validation,   blocking: true,  status: na,      reason: "App 100% OFFLINE sin servidor ni backend", text: "Entradas validadas en servidor" }
+  - { id: sql_parametrized,         blocking: true,  status: na,      reason: "Sin base de datos SQL", text: "Consultas parametrizadas; sin SQL armado con texto del usuario" }
+  - { id: webhook_signatures,       blocking: true,  status: na,      reason: "Sin webhooks ni pasarelas de pago", text: "Webhooks con firma verificada e idempotencia" }
+  - { id: login_rate_limit,         blocking: true,  status: na,      reason: "Sin autenticación ni cuentas de usuario", text: "Límite estricto de intentos en login y recuperación" }
+  - { id: security_audit,           blocking: true,  status: pending, reason: "Cabeceras CSP/HSTS/COOP/CORP y override SAMEORIGIN de /bolsa/* alineados en public/_headers y netlify.toml, y .md retirados de public/; pendiente comprobar cabeceras HTTP reales tras publicar en HTTPS", text: "Auditoría de 12 chequeos con evidencia y sección No pude comprobar" }
+  - { id: deps_audit,               blocking: true,  status: pending, reason: "0 vulnerabilidades high/critical; vite-plugin-pwa@2.0.0 ya es la última versión y las 4 moderadas están solo en build-time (workbox-build/glob/minimatch); no se aplica --force para evitar downgrade incompatible", text: "npm audit / pip-audit sin vulnerabilidades graves" }
+  - { id: tests_pass,               blocking: true,  status: done,    reason: "", evidence: "npm test ejecuta 24 pruebas de Doctor/Roles/Currículo/Legal (test:doctor) + 19 pruebas de Formateador/Convertidor/QR/Navaja/Controladores v2/Graficador 3D/Respaldo/Bolsa/Cabeceras/Higiene (test:tools)", text: "Tests pasan; ramas críticas cubiertas; T11 respetada" }
+  - { id: lint_build_clean,         blocking: true,  status: done,    reason: "", evidence: "npm run lint (tsc --noEmit) y npm run build con 0 errores", text: "Linter y build sin advertencias" }
+  - { id: bundle_budget,            blocking: true,  status: done,    reason: "", evidence: "scripts/check-budget.mjs (JS inicial gzip <= 200 KB)", text: "Presupuesto de tamaño definido y cumplido" }
+  - { id: backups_restore,          blocking: true,  status: done,    reason: "", evidence: "Exportar/Importar JSON en Inicio y Contención + ErrorBoundary + docs/OPERACION.md", text: "Copias fuera del servidor y restauración probada" }
+  - { id: rollback_healthcheck,     blocking: true,  status: done,    reason: "", evidence: "public/health.json + docs/OPERACION.md (rollback Git/Netlify/Cloudflare)", text: "Rollback definido, healthcheck y smoke test" }
+  - { id: staging_noindex,          blocking: true,  status: na,      reason: "Sin entorno de staging fijo; previews temporales del hosting", text: "Staging con noindex y acceso restringido" }
+  - { id: web_vitals,               blocking: false, status: done,    reason: "", evidence: "src/lib/webVitals.ts + SiteHealthSection en Mis Archivos → Rendimiento", text: "LCP/INP/CLS medidos o declarado que no se pudo" }
+  - { id: a11y_automated_keyboard,  blocking: true,  status: pending, reason: "Controles con aria-label, focus-visible y Escape implementados; pendiente auditoría automática axe/Lighthouse en navegador real", text: "Pruebas automáticas y teclado; contraste incl. texto sobre imagen" }
+  - { id: a11y_screen_reader,       blocking: false, status: pending, reason: "REVISIÓN HUMANA: probar con TalkBack/VoiceOver/NVDA", text: "Prueba con lector de pantalla por una persona" }
+  - { id: seo_canonical_301,        blocking: false, status: pending, reason: "Esperando dominio definitivo para agregar <link rel=canonical> en index.html", text: "Canonical, sin canibalización, redirecciones 301" }
+  - { id: legal_co_policy,          blocking: true,  status: na,      reason: "Blue Codet es suite local offline sin recolección de datos; incluye generador informativo para proyectos del usuario", text: "Política de tratamiento publicada y enlazada en el pie de página" }
+  - { id: legal_co_notice,          blocking: true,  status: na,      reason: "La app no recoge ni envía formularios a servidores", text: "Aviso de privacidad con casilla no premarcada y finalidad visible" }
+  - { id: legal_co_consent_log,     blocking: true,  status: na,      reason: "Sin servidor ni almacenamiento remoto de consentimientos", text: "Registro de autorizaciones guardado en el servidor" }
+  - { id: legal_co_cookies,         blocking: true,  status: na,      reason: "Sin cookies no esenciales, analítica ni píxeles (OFF1)", text: "Banner de cookies y scripts no esenciales bloqueados hasta aceptar" }
+  - { id: legal_co_cookies_unique,  blocking: true,  status: done,    reason: "", evidence: "Cero banners de cookies (perfil OFFLINE sin seguimiento)", text: "Una sola fuente de cookies: LEGCO16 + PLT4, sin banners ni políticas duplicadas" }
+  - { id: legal_co_terms,           blocking: true,  status: na,      reason: "Sin ventas ni comercio electrónico", text: "Términos publicados y aceptados antes de pagar (na con motivo si no hay ventas)" }
+  - { id: legal_co_retract,         blocking: true,  status: na,      reason: "Sin ventas ni comercio electrónico", text: "Retracto informado y con canal operativo (na con motivo si no hay ventas)" }
+  - { id: legal_co_payment_reversal, blocking: true, status: na,      reason: "Sin pagos ni transacciones", text: "Reversión del pago informada y con proceso interno (na con motivo si no hay ventas)" }
+  - { id: legal_co_pqrs,            blocking: true,  status: na,      reason: "Uso personal / herramienta local sin canal comercial", text: "Canal de PQRS operativo con registro y plazos" }
+  - { id: legal_co_commercial_comm, blocking: true,  status: na,      reason: "Sin envíos comerciales ni correos", text: "Autorización, baja, RNE y horarios en comunicaciones comerciales (na con motivo si no hay envíos)" }
+  - { id: legal_co_licenses,        blocking: true,  status: done,    reason: "", evidence: "Dependencias MIT/ISC/Apache en package.json y package-lock.json", text: "Licencias de imágenes, fuentes y código guardadas" }
+  - { id: legal_co_owner_data,      blocking: true,  status: na,      reason: "Modo personal offline sin operación comercial pública", text: "Datos del responsable visibles en el sitio" }
+  - { id: legal_co_placeholders,    blocking: true,  status: done,    reason: "", evidence: "scripts/check-budget.mjs: 0 marcadores sin completar en index.html/public/UI (solo existen en plantillas editables del usuario en toolbox.ts y LegalDoctor)", text: "Sin marcadores [[...]] en lo publicado; datos reales aportados por el usuario" }
+  - { id: legal_co_sensitive_minors, blocking: true, status: na,      reason: "No recolecta datos sensibles ni de menores", text: "Datos sensibles y de menores evitados o con autorización reforzada" }
+  - { id: legal_co_third_parties,   blocking: true,  status: na,      reason: "Cero terceros, CDN o encargados externos", text: "Terceros y encargados listados en la política" }
+  - { id: legal_co_rnbd,            blocking: false, status: na,      reason: "Sin base de datos de titulares", text: "Pregunta sobre el RNBD hecha y resultado anotado" }
+  - { id: legal_co_lawyer_review,   blocking: false, status: pending, reason: "REVISIÓN HUMANA: abogado si el proyecto se publica comercialmente", text: "Revisión de los textos legales por un abogado" }
+  - { id: legal_co_billing,         blocking: false, status: na,      reason: "Sin facturación ni ventas", text: "Facturación electrónica y obligaciones tributarias consultadas" }
+  - { id: mode_declared,            blocking: true,  status: done,    reason: "", evidence: "PROJECT.md declara Modo Personal / OFFLINE (con excepción opcional de Stooq en Bolsa híbrida)", text: "Modo de alcance declarado (personal o público) en la primera respuesta y en la entrega" }
+  - { id: project_markdown,         blocking: true,  status: done,    reason: "", evidence: "PROJECT.md y CHANGELOG.md actualizados a 0.6.3 (10 módulos, multipaís, sombreros, currículos, Bolsa y formateador O(n))", text: "PROJECT.md y CHANGELOG.md actualizados (na con motivo si no se usan o es modo personal)" }
+  - { id: docs_readme_env,          blocking: true,  status: done,    reason: "", evidence: "README.md, .env.example y docs/OPERACION.md actualizados", text: "README, .env.example y guía de despliegue/reversión" }

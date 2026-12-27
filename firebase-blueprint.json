@@ -1,0 +1,60 @@
+{
+  "entities": {
+    "ElementoUsuario": {
+      "title": "ElementoUsuario",
+      "description": "Elemento privado sincronizado en la nube para un usuario autenticado (fichas del agente, notas o elementos propios). Sin PII ni blobs binarios.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "UID del propietario autenticado; debe coincidir con el segmento {uid} de la ruta y request.auth.uid.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tipo": {
+          "type": "string",
+          "description": "Tipo de elemento guardado por el usuario.",
+          "enum": ["ficha_agente", "nota", "elemento"]
+        },
+        "titulo": {
+          "type": "string",
+          "description": "Título corto o tema del elemento.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "contenido": {
+          "type": "string",
+          "description": "Texto principal del elemento o explicación de la ficha del agente.",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "categoria": {
+          "type": "string",
+          "description": "Etiqueta corta de agrupación (por ejemplo usuario, herramienta, nota).",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de creación asignada por el servidor (request.time)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de última actualización asignada por el servidor (request.time)."
+        }
+      },
+      "required": ["ownerUid", "tipo", "titulo", "contenido", "categoria", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/usuarios/{uid}/elementos/{elementoId}": {
+      "schema": {
+        "$ref": "#/entities/ElementoUsuario"
+      },
+      "description": "Elementos privados de cada usuario (incluidas las fichas de conocimiento de su agente). Acceso estrictamente aislado al propietario verificado."
+    }
+  }
+}

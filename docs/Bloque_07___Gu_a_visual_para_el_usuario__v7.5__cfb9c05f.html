@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="x-dns-prefetch-control" content="off">
+<meta name="viewport" content="width=device-width">
+<title>Bloque 07 · Guía visual para el usuario (v7.5)</title>
+<style>
+body{max-width:46rem;margin:2rem auto;padding:0 1rem;font:16px/1.6 system-ui,sans-serif;color:#1f1e1d;background:#fff;overflow-wrap:break-word}
+p,h1,h2,h3,h4,h5,h6,li,td,th,figcaption{unicode-bidi:plaintext}
+h1,h2,h3,h4,h5,h6{line-height:1.3}
+img{max-width:100%;height:auto}
+.crop{display:inline-block;position:relative;overflow:hidden;max-width:100%}
+.crop img{position:absolute;max-width:none}
+figure{margin:1.5rem 0}
+figcaption{color:#5e5d59;font-size:.875rem}
+[data-align=center]{display:block;margin-inline:auto;text-align:center}
+[data-align=right]{display:block;margin-left:auto;text-align:right}
+table{border-collapse:collapse;margin:1rem 0}
+th,td{border:1px solid #d1cfc5;padding:.4rem .6rem;vertical-align:top}
+th{background:#f5f4ed;text-align:start}
+table[data-door-borders] :is(th,td){border-width:0}
+table[data-door-borders=horizontal] :is(th,td){border-block-width:1px}
+pre,code{font-family:ui-monospace,monospace;font-size:.875em;background:#f5f4ed}
+pre{padding:1rem;white-space:pre-wrap}
+pre code{font-size:inherit}
+blockquote{margin-inline:0;padding-inline-start:1rem;border-inline-start:3px solid #d1cfc5}
+blockquote[data-callout]{position:relative;padding:10px 16px 10px 44px;border:0;border-radius:12px;background:14px 13px/20px no-repeat;color:#1f1e1d;color-scheme:light;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+blockquote[data-callout=info]{background-color:#e5effb;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%231757ac' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='7.376'/%3E%3Ccircle cx='10' cy='6.5' r='.375' fill='%231757ac'/%3E%3Cpath d='M10 9.63V13.38'/%3E%3C/svg%3E")}
+blockquote[data-callout=success]{background-color:#def2e0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23006c10' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='7.375'/%3E%3Cpath d='M6.75 10.375L9.25 13.125L13.25 7.375'/%3E%3C/svg%3E")}
+blockquote[data-callout=warning]{background-color:#fef6e3;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23794c02' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.958 11.5L12.727 6.24C11.824 4.77 11.373 4.04 10.794 3.79C10.287 3.57 9.713 3.57 9.206 3.79C8.627 4.04 8.176 4.77 7.273 6.24L4.042 11.5C3.063 13.09 2.574 13.89 2.63 14.55C2.679 15.12 2.972 15.64 3.434 15.98C3.964 16.38 4.899 16.38 6.769 16.38L13.231 16.38C15.101 16.38 16.036 16.38 16.566 15.98C17.028 15.64 17.321 15.12 17.37 14.55C17.426 13.89 16.937 13.09 15.958 11.5ZM10 7.62V10.38'/%3E%3Ccircle cx='10' cy='13' r='.375' fill='%23794c02'/%3E%3C/svg%3E")}
+.callout-lead{position:absolute;left:14px;opacity:0}
+blockquote[data-callout]>:first-child{margin-top:0}
+blockquote[data-callout]>:last-child{margin-bottom:0}
+li>p{margin:.25rem 0}
+li[data-checked]{list-style:none}
+li[data-checked]>:is(p,h1,h2,h3,h4,h5,h6):first-child{display:inline}
+mark{background:#fde5b4}
+mark[data-color=green]{background:#c7eac5}
+mark[data-color=blue]{background:#cfe2f9}
+mark[data-color=pink]{background:#f7d3e0}
+mark[data-color=purple]{background:#e0dcf8}
+mark[data-color=grey]{background:#e1e1de}
+mark[data-color=red]{background:#f9bebe}
+mark[data-color=orange]{background:#f7d9ca}
+mark[data-color=teal]{background:#bfeee5}
+[data-bg-deep]{color-scheme:dark;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+[data-bg-deep] a[href]{color:light-dark(#00e,#9dc8f7)}
+[data-bg-deep] code{background:#fff3;background:light-dark(#f5f4ed,#fff3)}
+a mark[data-bg-deep]{text-decoration:underline}
+[data-bg-deep] figcaption{color:inherit}
+[data-bg-deep] :is(pre,:is(mark,th,[data-bg]):not([data-bg-deep])){color-scheme:light;color:#1f1e1d}
+[data-text-color=red]{color:#a42528;color:light-dark(#a42528,#f17778)}
+[data-text-color=yellow]{color:#895902;color:light-dark(#895902,#e49c06)}
+[data-text-color=green]{color:#006c10;color:light-dark(#006c10,#53c556)}
+[data-text-color=teal]{color:#006674;color:light-dark(#006674,#00c2c9)}
+[data-text-color=purple]{color:#5437b8;color:light-dark(#5437b8,#a89af0)}
+[data-text-color=grey]{color:#5e5e5e;color:light-dark(#5e5e5e,#a4a4a4)}
+[data-text-color=orange]{color:#90370f;color:light-dark(#90370f,#f18a59)}
+[data-text-color=pink]{color:#902552;color:light-dark(#902552,#ee7fac)}
+@supports not (color:light-dark(#000,#fff)){[data-bg-deep] [data-text-color]{color:inherit}}
+[data-door-font=sans]{font-family:system-ui}
+[data-door-font=serif]{font-family:Georgia}
+[data-door-font=mono]{font-family:ui-monospace}
+[data-door-font=arial]{font-family:Arial}
+[data-door-font=courier]{font-family:Courier New}
+[data-door-font=georgia]{font-family:Georgia}
+[data-door-font=helvetica]{font-family:Helvetica}
+[data-door-font=times]{font-family:Times New Roman}
+[data-door-font=verdana]{font-family:Verdana}
+</style>
+</head>
+<body>
+<h1 id="bloque-07-guía-visual-para-el-usuario-v75">Bloque 07 · Guía visual para el usuario (v7.5)</h1>
+<p>Cómo crear tu página web con una IA, paso a paso. Este bloque es para ti, no necesitas saber programar.</p>
+<h2 id="el-recorrido">🗺️ El recorrido</h2>
+<pre><code class="language-text">📂 Sube la guía
+      ↓
+💬 Cuenta tu idea
+      ↓
+🤖 La IA construye una primera versión
+      ↓
+👀 Revisas y corriges
+      ↓
+💾 Guardas la memoria del proyecto
+      ↺ y en la siguiente sesión la vuelves a entregar</code></pre>
+<h2 id="cómo-aprende-la-ia">🧠 Cómo “aprende” la IA</h2>
+<p>La guía no aprende sola ni cambia sola, y la IA no recuerda por sí misma de una conversación nueva a otra. Lo que crea memoria son tus <strong>archivos Markdown</strong> (.md): notas de texto que la IA lee y actualiza.</p>
+<pre><code class="language-text">   TÚ  ── dices qué quieres ──▶  IA
+   ▲                              │
+   │                              ▼
+   └── revisas ◀── PROJECT.md + LEARNINGS.md
+                    (la memoria del proyecto)</code></pre>
+<table><thead><tr><th>Archivo</th><th>Qué guarda</th><th>Ejemplo</th></tr></thead><tbody><tr><td>PROJECT.md</td><td>Tu idea, público, colores y decisiones</td><td>“Panadería, tonos cálidos”</td></tr><tr><td>LEARNINGS.md</td><td>Errores y lo que funcionó</td><td>“El menú no se veía en celular; corregido”</td></tr></tbody></table>
+<p>En un proyecto pequeño basta con PROJECT.md.</p>
+<h2 id="qué-subir">📦 Qué subir</h2>
+<table><thead><tr><th>Si vas a…</th><th>Sube estos bloques</th></tr></thead><tbody><tr><td>Empezar una página</td><td>00, 01 y 02</td></tr><tr><td>Mejorar el diseño</td><td>00, 01 y 03</td></tr><tr><td>Publicar o entregar</td><td>00, 03 y 04</td></tr><tr><td>Pedir datos o vender en Colombia</td><td>00 y 05 (desde el inicio)</td></tr><tr><td>Revisar que la guía esté completa o hacer una página paso a paso</td><td>00 y 06</td></tr></tbody></table>
+<h2 id="dónde-usarla">🤖 Dónde usarla</h2>
+<p>Puedes usar la herramienta que quieras.</p>
+<table><thead><tr><th>Herramienta</th><th>Dónde dejar los archivos</th></tr></thead><tbody><tr><td>ChatGPT</td><td>Un Proyecto, o adjuntos en el chat</td></tr><tr><td>Claude</td><td>Un Proyecto, o adjuntos en el chat</td></tr><tr><td>Gemini</td><td>Un Gem, o adjuntos en el chat</td></tr><tr><td>Otra IA</td><td>Adjuntos en el chat</td></tr></tbody></table>
+<p>Los límites cambian según el plan. En ChatGPT gratis, un Proyecto admite hasta 5 archivos (<a href="https://help.openai.com/articles/8555545">ayuda de OpenAI</a>): sube solo los bloques que necesites o la guía completa en un solo archivo.</p>
+<h2 id="frases-para-copiar">💬 Frases para copiar</h2>
+<p><strong>1. Para empezar</strong></p>
+<pre><code class="language-text">Lee los archivos adjuntos y sigue la guía. Quiero una página para [mi negocio o idea].
+Es para [quién]. Hazme máximo las preguntas necesarias.</code></pre>
+<p><strong>2. Si no quieres responder preguntas</strong></p>
+<pre><code class="language-text">Hazlo ya, tú decide. Al final dime qué supusiste.</code></pre>
+<p><strong>3. Para corregir</strong></p>
+<pre><code class="language-text">Cambia solo [qué cosa]. Quiero que se vea [cómo]. No toques lo demás.</code></pre>
+<p><strong>4. Antes de cerrar el chat</strong></p>
+<pre><code class="language-text">Actualiza PROJECT.md y LEARNINGS.md y entrégamelos completos para guardarlos.</code></pre>
+<p><strong>5. Al volver otro día</strong></p>
+<pre><code class="language-text">Adjunto la guía y mi memoria del proyecto. Léela y continuemos sin repetir preguntas.</code></pre>
+<h2 id="ejemplo-de-una-sesión">👀 Ejemplo de una sesión</h2>
+<table><thead><tr><th>Tú dices</th><th>La IA debería</th></tr></thead><tbody><tr><td>“Quiero una página para mi panadería”</td><td>Resumir lo que entendió y lo que va a suponer</td></tr><tr><td>“El café me gusta más oscuro”</td><td>Cambiarlo y comprobar que se siga leyendo bien</td></tr><tr><td>“Guardemos por hoy”</td><td>Entregarte los archivos de memoria</td></tr></tbody></table>
+<h2 id="para-que-nadie-se-frustre">🙂 Para que nadie se frustre</h2>
+<table><thead><tr><th>✅ Haz esto</th><th>🚫 Evita esto</th></tr></thead><tbody><tr><td>Pedir un cambio a la vez</td><td>Pedir diez cambios mezclados</td></tr><tr><td>Decir qué sientes: “se ve muy frío”</td><td>Decir solo “no me gusta”</td></tr><tr><td>Subir solo los bloques necesarios</td><td>Pegar toda la guía como texto</td></tr><tr><td>Guardar siempre la memoria</td><td>Cerrar el chat sin guardar</td></tr><tr><td>Abrir un chat nuevo si la IA se enreda, con tu memoria adjunta</td><td>Insistir en el mismo chat sin avanzar</td></tr></tbody></table>
+<p>Si la IA ignora una regla, escribe: “Revisa la guía y dime qué regla aplica aquí”.</p>
+<h2 id="antes-de-publicar">⚠️ Antes de publicar</h2>
+<ul><li><p>Prueba la página en tu celular.</p></li><li><p>Confirma que textos, precios y contactos sean reales.</p></li><li><p>No escribas contraseñas ni claves en el chat o en los archivos de memoria.</p></li><li><p>Si pides datos personales o vendes, haz revisar los textos legales por un abogado.</p></li></ul>
+<p>=== FIN DEL BLOQUE 07 · v7.5 ===</p>
+</body>
+</html>

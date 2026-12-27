@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graficador 3D</title>
+<style>
+body{margin:0;padding:12px;background:#0b1220;color:#e2e8f0;font:16px system-ui,sans-serif;color-scheme:dark}
+select,input{font:inherit;margin:4px 4px 4px 0;max-width:100%}
+canvas{width:100%;height:65vh;touch-action:none;border:1px solid #334155;border-radius:10px}
+</style>
+</head>
+<body>
+<select id="modelo">
+<option value="hiper">Hiperauto</option>
+<option value="cuna">Deportivo cuña</option>
+<option value="carrera">Auto de carreras</option>
+<option value="cubo">Cubo</option>
+<option value="piramide">Pirámide</option>
+<option value="esfera">Esfera</option>
+</select>
+<select id="parte">
+<option value="todo">Todo</option>
+<option value="ruedas">Ruedas</option>
+<option value="carroceria">Carrocería</option>
+<option value="cabina">Cabina</option>
+<option value="aleron">Alerón (carreras)</option>
+</select>
+<label>Zoom <input id="zoom" type="range" min="0.5" max="2.5" step="0.1" value="1"></label>
+<label>Abrir .obj <input id="archivo" type="file" accept=".obj"></label>
+<canvas id="c" tabindex="0"></canvas>
+<p id="info"></p>
+<script>
+const $ = id => document.getElementById(id);
+const c = $("c"), g = c.getContext("2d");
+let lineas = [], giro = 0.7, incl = 0.3, archivo = "";
+
+const linea = (a, b, p = "todo", d = false) => lineas.push({a, b, p, d});
+const camino = (pts, p, d) => pts.slice(1).forEach((q, i) => linea(pts[i], q, p, d));
+const circulo = (x, y, z, r, n) => Array.from({length: n + 1}, (_, i) => {
+  const t = i / n * Math.PI * 2;
+  return [x + r * Math.cos(t), y + r * Math.sin(t), z];
+});
+
+function superficie(perfil, ancho, p) {
+  const zs = [-1, -0.5, 0, 0.5, 1].map(k => k * ancho);
+  zs.forEach((z, i) => camino(perfil.map(q => [q[0], q[1], z]), p, i % 2 === 1));
+  perfil.forEach((q, i) => {
+    camino(zs.map(z => [q[0], q[1], z]), p);
+    const s = perfil[i + 1];
+    if (s) camino(zs.map(z => [(q[0] + s[0]) / 2, (q[1] + s[1]) / 2, z]), p, true);
+  });
+}
+
+const AUTOS = {
+  hiper: {w: .85, cuerpo: [[-2,.3],[-1.7,.55],[-.7,.7],[1.1,.75],[1.9,.65],[2,.3]],
+    cabina: [[-.7,.7],[-.15,1.1],[.5,1.12],[1.1,.75]]},
+  cuna: {w: .95, cuerpo: [[-2.1,.25],[-1,.5],[1,.72],[2,.7],[2,.3]],
+    cabina: [[-.8,.55],[0,.95],[.5,.95],[1.2,.72]]},
+  carrera: {w: .95, ala: true, cuerpo: [[-2,.25],[-1.9,.5],[-.8,.72],[1.4,.78],[1.9,.7],[2,.3]],
+    cabina: [[-.8,.72],[-.25,1.2],[.7,1.2],[1.4,.78]]}
+};
+
+function auto(m) {
+  superficie(m.cuerpo, m.w, "carroceria");
+  superficie(m.cabina, m.w * .7, "cabina");
+  for (const z of [-m.w, m.w]) {
+    linea([m.cuerpo[0][0], .3, z], [2, .3, z], "carroceria");
+    for (const x of [-1.3, 1.3]) {
+      const fuera = z * 1.12;
+      for (const zz of [z, fuera]) camino(circulo(x, .3, zz, .38, 28), "ruedas");
+      camino(circulo(x, .3, fuera, .25, 28), "ruedas", true);
+      circulo(x, .3, fuera, .25, 10).forEach(q => linea([x, .3, fuera], q, "ruedas", true));
+      circulo(x, .3, z, .38, 14).forEach(q => linea(q, [q[0], q[1], fuera], "ruedas", true));
+    }
+  }
+  if (m.ala) {
+    for (const z of [-.6, .6]) linea([1.7, .75, z], [1.85, 1.15, z], "aleron");
+    for (const x of [1.75, 2.1]) linea([x, 1.15, -1], [x, 1.15, 1], "aleron");
+    for (const z of [-1, 0, 1]) linea([1.75, 1.15, z], [2.1, 1.15, z], "aleron");
+  }
+}
+
+function objeto(tipo) {
+  if (tipo === "esfera") {
+    for (let i = 1; i < 10; i++) {
+      const t = i / 10 * Math.PI;
+      camino(circulo(0, 0, 0, 1.4 * Math.sin(t), 30)
+        .map(([x, z]) => [x, 1.4 * Math.cos(t), z]), "todo");
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI;
+      camino(circulo(0, 0, 0, 1.4, 30)
+        .map(([x, y]) => [x * Math.cos(a), y, x * Math.sin(a)]), "todo");
+    }
+    return;
+  }
+  const base = [[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]];
+  base.forEach((v, i) => {
+    linea(v, base[(i + 1) % 4]);
+    if (tipo === "cubo") {
+      linea(v, [v[0], 1, v[2]]);
+      linea([v[0], 1, v[2]], [base[(i + 1) % 4][0], 1, base[(i + 1) % 4][2]]);
+    } else linea(v, [0, 1.2, 0]);
+  });
+}
+
+function leerObj(texto) {
+  const v = [];
+  lineas = [];
+  for (const l of texto.split("\n")) {
+    const [t, ...r] = l.trim().split(/\s+/);
+    if (t === "v") v.push(r.slice(0, 3).map(Number));
+    if (t === "f" || t === "l") {
+      const ids = r.map(s => { const n = parseInt(s); return v[n < 0 ? v.length + n : n - 1]; })
+        .filter(Boolean);
+      if (t === "f") ids.push(ids[0]);
+      camino(ids, "todo");
+    }
+  }
+  if (!v.length) return;
+  const min = [0,1,2].map(i => v.reduce((m, p) => Math.min(m, p[i]), Infinity));
+  const max = [0,1,2].map(i => v.reduce((m, p) => Math.max(m, p[i]), -Infinity));
+  const k = 4 / (Math.max(...max.map((m, i) => m - min[i])) || 1);
+  v.forEach(p => p.forEach((n, i) => p[i] = (n - (min[i] + max[i]) / 2) * k));
+}
+
+function proyectar([x, y, z]) {
+  const x1 = x * Math.cos(giro) - z * Math.sin(giro);
+  const z1 = x * Math.sin(giro) + z * Math.cos(giro);
+  const y0 = y - (AUTOS[$("modelo").value] && !archivo ? .55 : 0);
+  const y1 = y0 * Math.cos(incl) - z1 * Math.sin(incl);
+  const z2 = y0 * Math.sin(incl) + z1 * Math.cos(incl);
+  const s = 7 / (7 + z2), k = Math.min(c.width / 5, c.height / 3) * $("zoom").value;
+  return [c.width / 2 + x1 * s * k, c.height / 2 - y1 * s * k, z2];
+}
+
+function dibujar() {
+  const t0 = performance.now(), sel = $("parte").value;
+  c.width = c.clientWidth; c.height = c.clientHeight;
+  for (const {a, b, p, d} of lineas) {
+    const activa = sel === "todo" || p === sel || p === "todo";
+    if (d && (!activa || sel === "todo")) continue;
+    const A = proyectar(a), B = proyectar(b);
+    g.globalAlpha = Math.max(.25, Math.min(1, .7 - (A[2] + B[2]) / 8));
+    g.strokeStyle = g.fillStyle = activa && sel !== "todo" ? "#facc15" : "#38bdf8";
+    if (activa) {
+      g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke();
+    } else {
+      for (let i = 0; i <= 3; i++)
+        g.fillRect(A[0] + (B[0] - A[0]) * i / 3, A[1] + (B[1] - A[1]) * i / 3, 2, 2);
+    }
+  }
+  $("info").textContent = (archivo || "Modelo interno") + " · " + lineas.length +
+    " líneas · " + (performance.now() - t0).toFixed(1) + " ms";
+}
+
+function cargar() {
+  archivo = ""; lineas = [];
+  const m = $("modelo").value;
+  AUTOS[m] ? auto(AUTOS[m]) : objeto(m);
+  dibujar();
+}
+
+$("modelo").onchange = cargar;
+$("parte").onchange = $("zoom").oninput = onresize = dibujar;
+$("archivo").onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  leerObj(await f.text());
+  archivo = f.name + " (" + (f.size / 1024).toFixed(1) + " KB)";
+  $("parte").value = "todo";
+  dibujar();
+};
+c.onpointerdown = e => c.setPointerCapture(e.pointerId);
+c.onpointermove = e => {
+  if (!e.buttons) return;
+  giro += e.movementX / 100; incl += e.movementY / 100; dibujar();
+};
+c.onkeydown = e => {
+  const m = {ArrowLeft: [-.15, 0], ArrowRight: [.15, 0], ArrowUp: [0, -.15], ArrowDown: [0, .15]}[e.key];
+  if (!m) return;
+  e.preventDefault(); giro += m[0]; incl += m[1]; dibujar();
+};
+cargar();
+</script>
+</body>
+</html>

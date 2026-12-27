@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conectores animados</title>
+<style>
+body{margin:0;padding:12px;background:#0b1220;color:#e2e8f0;font:16px system-ui,sans-serif;color-scheme:dark}
+select,input,button{font:inherit;margin:4px 4px 4px 0}
+canvas{width:100%;height:380px;border:1px solid #334155;border-radius:10px}
+#mate{font-family:monospace;color:#facc15}
+</style>
+</head>
+<body>
+<select id="escena">
+<option value="driver">Controlador de teclado</option>
+<option value="wifi">Red Wi-Fi</option>
+<option value="bt">Bluetooth</option>
+<option value="em">Onda electromagnética</option>
+<option value="radio">Radio AM y FM</option>
+</select>
+<button id="pausa">Pausa</button>
+<label>Velocidad <input id="vel" type="range" min="0.1" max="2" step="0.1" value="0.7"></label>
+<label id="ctl"><span id="nombre"></span> <input id="x" type="range"></label>
+<canvas id="c"></canvas>
+<p id="texto"></p>
+<p id="mate"></p>
+<script>
+const $ = id => document.getElementById(id);
+const c = $("c"), g = c.getContext("2d");
+const C = 299792458, H = 380;
+let W = 360, t = 0, antes = 0, activo = true;
+
+const escribir = (s, x, y, color = "#e2e8f0") => {
+  g.fillStyle = color; g.font = "13px system-ui"; g.textAlign = "center"; g.fillText(s, x, y);
+};
+const caja = (s, x, y, on, ancho = 190) => {
+  g.fillStyle = on ? "#2563eb" : "#1e293b";
+  g.fillRect(x - ancho / 2, y - 19, ancho, 38);
+  escribir(s, x, y + 5);
+};
+const punto = (x, y, color, r = 6) => {
+  g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+};
+const curva = (f, color, x0 = 10, x1 = W - 10) => {
+  g.strokeStyle = color; g.lineWidth = 2; g.beginPath();
+  for (let x = x0; x <= x1; x++) x === x0 ? g.moveTo(x, f(x)) : g.lineTo(x, f(x));
+  g.stroke();
+};
+
+const ESCENAS = {
+  driver: {
+    texto: "Al pulsar A, el teclado responde a la consulta del equipo con un informe. El controlador lo traduce y el sistema aplica el idioma del teclado.",
+    dibujar() {
+      const pasos = ["1. Tecla A pulsada", "2. Informe USB: código 0x04", "3. Controlador usbhid (Linux)",
+        "4. Evento KEY_A", "5. Distribución de teclado", "6. Aparece «a»"];
+      const fase = t * .8 % pasos.length, i = Math.floor(fase);
+      pasos.forEach((p, n) => caja(p, W / 2, 35 + n * 62, n === i, 260));
+      if (i < 5) punto(W / 2, 54 + i * 62 + (fase - i) * 24, "#facc15");
+      return "Informe de 8 bytes: 00 00 04 00 00 00 00 00";
+    }
+  },
+  wifi: {
+    texto: "El equipo escucha que el canal esté libre, envía una trama y el router confirma con un ACK. Más distancia o frecuencia significa más pérdida.",
+    control: ["Distancia (m)", 1, 40, 8],
+    dibujar(d) {
+      const fase = t * .5 % 1, ida = fase < .7, x0 = 55, x1 = W - 55;
+      for (let n = 0; n < 4; n++) {
+        const r = (t * 50 + n * 40) % 160;
+        g.strokeStyle = `rgba(56,189,248,${1 - r / 160})`;
+        g.beginPath(); g.arc(x1, 180, r, 0, 7); g.stroke();
+      }
+      caja("Equipo", x0, 180, ida, 90); caja("Router", x1, 180, !ida, 90);
+      const k = ida ? fase / .7 : 1 - (fase - .7) / .3;
+      punto(x0 + (x1 - x0) * k, 180, ida ? "#facc15" : "#4ade80", 9);
+      escribir(ida ? "Trama de datos →" : "← ACK (recibido)", W / 2, 260);
+      const perdida = 20 * Math.log10(d) + 20 * Math.log10(2.4e9) - 147.55;
+      return `Espacio libre, 2.4 GHz: 20·log10(d) + 20·log10(f) − 147.55 = ${perdida.toFixed(1)} dB`;
+    }
+  },
+  bt: {
+    texto: "Bluetooth clásico salta entre 79 canales, hasta 1600 veces por segundo, para esquivar interferencias. Aquí va mucho más lento y el orden de saltos es ilustrativo.",
+    dibujar() {
+      const salto = Math.floor(t * 4), canal = n => (n * 37 + 11) % 79;
+      const px = k => 20 + k / 78 * (W - 40);
+      for (let k = 0; k < 79; k++) { g.fillStyle = "#1e293b"; g.fillRect(px(k) - 1, 90, 2, 230); }
+      for (let n = 0; n < 12 && salto - n >= 0; n++)
+        punto(px(canal(salto - n)), 100 + n * 19, n ? "#38bdf8" : "#facc15", n ? 4 : 7);
+      caja("Teclado", 60, 40, salto % 2 === 0, 90); caja("Equipo", W - 60, 40, salto % 2 === 1, 90);
+      escribir("2402 MHz", 40, 345); escribir("2480 MHz", W - 40, 345);
+      const k = canal(salto);
+      return `Canal ${k}: f = 2402 + ${k} = ${2402 + k} MHz`;
+    }
+  },
+  em: {
+    texto: "El campo eléctrico E (azul) y el magnético B (rosa) oscilan en fase, perpendiculares entre sí y a la dirección de avance. B se dibuja inclinado para simular profundidad.",
+    control: ["Frecuencia (GHz)", .5, 6, 2.4],
+    dibujar(f) {
+      const onda = x => Math.sin(x * f / 30 - t * 4);
+      curva(x => 190, "#475569");
+      curva(x => 190 - 90 * onda(x), "#38bdf8");
+      g.strokeStyle = "#f472b6"; g.beginPath();
+      for (let x = 10; x < W - 10; x++) {
+        const b = 55 * onda(x);
+        x === 10 ? g.moveTo(x + b, 190 + b * .7) : g.lineTo(x + b, 190 + b * .7);
+      }
+      g.stroke();
+      for (let x = 20; x < W - 10; x += 18) {
+        g.strokeStyle = "#38bdf866"; g.beginPath(); g.moveTo(x, 190); g.lineTo(x, 190 - 90 * onda(x)); g.stroke();
+      }
+      escribir("E", 25, 80, "#38bdf8"); escribir("B", 25, 300, "#f472b6"); escribir("avance →", W - 50, 350);
+      return `λ = c / f = ${(C / (f * 1e9) * 100).toFixed(1)} cm`;
+    }
+  },
+  radio: {
+    texto: "En AM el mensaje cambia la altura de la onda portadora. En FM cambia su frecuencia. Las frecuencias del dibujo están reducidas para poder verlas.",
+    control: ["Intensidad", 0, 1, .7],
+    dibujar(m) {
+      const msg = x => Math.sin(x / 35 - t * 3);
+      escribir("Mensaje", W / 2, 25); curva(x => 65 - 28 * msg(x), "#facc15");
+      escribir("AM", W / 2, 125);
+      curva(x => 185 - 25 * (1 + m * msg(x)) * Math.sin(x / 4 - t * 12), "#38bdf8");
+      escribir("FM", W / 2, 260);
+      curva(x => 320 - 40 * Math.sin(x / 5 - t * 12 - m * 9 * Math.cos(x / 35 - t * 3)), "#4ade80");
+      return `AM: (1 + ${m}·msg)·sin(ωt)    FM: sin(ωt + β·∫msg), intensidad ${m}`;
+    }
+  }
+};
+
+function preparar() {
+  const e = ESCENAS[$("escena").value];
+  $("texto").textContent = e.texto;
+  $("ctl").hidden = !e.control;
+  if (e.control) {
+    const [n, min, max, v] = e.control;
+    $("nombre").textContent = n;
+    Object.assign($("x"), {min, max, step: (max - min) / 100, value: v});
+  }
+  t = 0;
+}
+
+function cuadro(ahora) {
+  const dt = Math.min(.05, (ahora - antes) / 1000 || 0);
+  antes = ahora;
+  if (activo) t += dt * $("vel").value;
+  const r = devicePixelRatio || 1;
+  W = Math.round(c.clientWidth);
+  if (c.width !== Math.round(W * r)) { c.width = Math.round(W * r); c.height = H * r; }
+  g.setTransform(r, 0, 0, r, 0, 0);
+  g.clearRect(0, 0, W, H);
+  g.lineWidth = 2;
+  const texto = ESCENAS[$("escena").value].dibujar(Number((+$("x").value).toFixed(2)));
+  if ($("mate").textContent !== texto) $("mate").textContent = texto;
+  requestAnimationFrame(cuadro);
+}
+
+$("escena").onchange = preparar;
+$("pausa").onclick = () => { activo = !activo; $("pausa").textContent = activo ? "Pausa" : "Seguir"; };
+preparar();
+requestAnimationFrame(cuadro);
+</script>
+</body>
+</html>

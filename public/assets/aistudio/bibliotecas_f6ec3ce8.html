@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bibliotecas</title>
+<style>
+body{margin:0;padding:12px;background:#0b1220;color:#e2e8f0;font:16px system-ui,sans-serif;color-scheme:dark}
+button,input,textarea,select{font:inherit;margin:4px 4px 4px 0;padding:6px;border-radius:8px}
+input,textarea{box-sizing:border-box;width:100%}
+article{border:1px solid #334155;border-radius:10px;padding:10px;margin:8px 0}
+pre{overflow-x:auto;background:#020617;padding:10px;border-radius:8px;white-space:pre-wrap}
+iframe{width:100%;height:120px;background:#fff;border:0;border-radius:8px}
+</style>
+</head>
+<body>
+<button id="bCod">Almanaque de códigos</button>
+<button id="bSab">Lo que sabe mi agente</button>
+
+<section id="cod">
+<select id="lenguaje"></select>
+<p id="uso"></p>
+<pre id="codigo"></pre>
+<button id="copiar">Copiar</button>
+<button id="probar">Probar (HTML y JS)</button>
+<iframe id="vista" sandbox="allow-scripts" hidden></iframe>
+</section>
+
+<section id="sab" hidden>
+<input id="buscar" placeholder="Buscar conocimiento">
+<div id="lista"></div>
+<h3>Enseñar algo nuevo</h3>
+<input id="tema" placeholder="Tema">
+<textarea id="detalle" rows="4" placeholder="Explicación"></textarea>
+<button id="aprender">Aprender</button>
+<button id="exportar">Exportar</button>
+<label>Importar <input id="importar" type="file" accept=".json"></label>
+<p id="aviso"></p>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const CODIGOS = {
+  "HTML": ["Guarda como index.html y ábrelo en el navegador.",
+    `<h1>Hola</h1>\n<button onclick="this.textContent='¡Funciona!'">Pulsa</button>`],
+  "JavaScript": ["Se ejecuta en el navegador o con: node app.js",
+    `const notas = [4, 5, 3];\nconst total = notas.reduce((a, b) => a + b, 0);\nconsole.log("Promedio:", total / notas.length);`],
+  "Python": ["Ejecutar: python3 app.py",
+    `nombre = input("Tu nombre: ")\nprint(f"Hola, {nombre}")`],
+  "C++": ["Compilar: g++ app.cpp -o app   Ejecutar: ./app",
+    `#include <iostream>\nint main() {\n  for (int i = 1; i <= 5; i++) std::cout << i << "\\n";\n}`],
+  "Java": ["Guarda como Main.java. Ejecutar: java Main.java",
+    `public class Main {\n  public static void main(String[] args) {\n    System.out.println("Hola");\n  }\n}`],
+  "C#": ["En un proyecto de consola: dotnet run",
+    `using System;\nConsole.WriteLine("Hola");`],
+  "PHP": ["Ejecutar: php app.php",
+    `<?php\n$frutas = ["manzana", "pera"];\nforeach ($frutas as $f) echo $f . PHP_EOL;`],
+  "Go": ["Ejecutar: go run app.go",
+    `package main\nimport "fmt"\nfunc main() {\n  fmt.Println("Hola")\n}`],
+  "Rust": ["Compilar: rustc app.rs   Ejecutar: ./app",
+    `fn main() {\n    println!("Hola");\n}`],
+  "SQL": ["Pruébalo en SQLite: sqlite3 datos.db",
+    `CREATE TABLE tareas (id INTEGER PRIMARY KEY, titulo TEXT);\nINSERT INTO tareas (titulo) VALUES ('Estudiar');\nSELECT * FROM tareas;`]
+};
+
+for (const n of Object.keys(CODIGOS)) $("lenguaje").add(new Option(n));
+function mostrarCodigo() {
+  const [uso, codigo] = CODIGOS[$("lenguaje").value];
+  $("uso").textContent = uso;
+  $("codigo").textContent = codigo;
+  $("probar").hidden = !["HTML", "JavaScript"].includes($("lenguaje").value);
+  $("vista").hidden = true;
+}
+$("lenguaje").onchange = mostrarCodigo;
+$("copiar").onclick = () => navigator.clipboard?.writeText($("codigo").textContent);
+$("probar").onclick = () => {
+  const codigo = $("codigo").textContent;
+  $("vista").srcdoc = $("lenguaje").value === "HTML" ? codigo :
+    `<pre id="o"></pre><script>console.log=(...a)=>o.textContent+=a.join(" ")+"\\n";\n${codigo}<\/script>`;
+  $("vista").hidden = false;
+};
+
+const CLAVE = "bluecodet-saber";
+let saber = [
+  {tema: "Controladores", detalle: "Identificar dispositivos y preparar ajustes de teclado en Linux."},
+  {tema: "Graficador", detalle: "Dibujar modelos con perspectiva 3D."},
+  {tema: "Conectores", detalle: "Explicar Wi-Fi, Bluetooth y ondas con animaciones."},
+  {tema: "Códigos", detalle: "Ejemplos básicos en " + Object.keys(CODIGOS).join(", ") + "."}
+];
+try { saber = JSON.parse(localStorage.getItem(CLAVE)) || saber; } catch {}
+
+function guardar() {
+  try { localStorage.setItem(CLAVE, JSON.stringify(saber)); $("aviso").textContent = "Guardado."; }
+  catch { $("aviso").textContent = "No se pudo guardar; usa Exportar."; }
+}
+function pintar() {
+  const q = $("buscar").value.toLowerCase();
+  $("lista").replaceChildren(...saber
+    .filter(s => (s.tema + " " + s.detalle).toLowerCase().includes(q))
+    .map(s => {
+      const a = document.createElement("article");
+      const h = document.createElement("b"), p = document.createElement("p"), x = document.createElement("button");
+      h.textContent = s.tema; p.textContent = s.detalle; x.textContent = "Olvidar";
+      x.onclick = () => { saber = saber.filter(o => o !== s); guardar(); pintar(); };
+      a.append(h, p, x);
+      return a;
+    }));
+}
+// Tu agente debe recibir este texto junto con cada pregunta
+window.contextoAgente = () => saber.map(s => `- ${s.tema}: ${s.detalle}`).join("\n");
+
+$("aprender").onclick = () => {
+  const tema = $("tema").value.trim(), detalle = $("detalle").value.trim();
+  if (!tema || !detalle) return $("aviso").textContent = "Escribe el tema y la explicación.";
+  saber.push({tema, detalle});
+  $("tema").value = $("detalle").value = "";
+  guardar(); pintar();
+};
+$("exportar").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(saber, null, 2)]));
+  a.download = "conocimientos.json";
+  a.click();
+};
+$("importar").onchange = async e => {
+  try {
+    const datos = JSON.parse(await e.target.files[0].text());
+    const nuevos = datos.filter(d => typeof d.tema === "string" && typeof d.detalle === "string");
+    saber.push(...nuevos);
+    guardar(); pintar();
+  } catch { $("aviso").textContent = "Archivo no válido."; }
+};
+$("buscar").oninput = pintar;
+$("bCod").onclick = () => { $("cod").hidden = false; $("sab").hidden = true; };
+$("bSab").onclick = () => { $("cod").hidden = true; $("sab").hidden = false; };
+mostrarCodigo();
+pintar();
+</script>
+</body>
+</html>

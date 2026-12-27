@@ -1,0 +1,8 @@
+{
+  "name": "Blue Codet",
+  "description": "Doctor de Seguridad, Doctor Legal, Aprende, Navaja y Contención. Suite gratuita que funciona 100% sin conexión.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

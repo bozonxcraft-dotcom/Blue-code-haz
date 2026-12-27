@@ -1,0 +1,42 @@
+name: CI — Blue Codet
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias fijadas
+        run: npm ci
+
+      - name: Verificar tipos (TypeScript)
+        run: npm run lint
+
+      - name: Pruebas unitarias y casos borde del Doctor de Seguridad
+        run: npm run test:doctor
+
+      - name: Pruebas unitarias de herramientas centrales, Bolsa e higiene
+        run: npm run test:tools
+
+      - name: Compilar en modo producción
+        env:
+          NODE_ENV: production
+        run: npm run build
+
+      - name: Verificar presupuesto, PWA e higiene de dist/
+        run: npm run check:budget
+
+      - name: Auditoría de vulnerabilidades (high/critical)
+        run: npm audit --audit-level=high

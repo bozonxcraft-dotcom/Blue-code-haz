@@ -1,0 +1,109 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Safety net: denegar todo por defecto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitivas globales endurecidas
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    // Validación estricta del esquema ElementoUsuario (sincronizada con firebase-blueprint.json)
+    function isValidElemento(data, uid) {
+      return data.ownerUid is string
+        && data.ownerUid == uid
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.ownerUid)
+        && data.tipo is string
+        && data.tipo in ['ficha_agente', 'nota', 'elemento']
+        && data.titulo is string
+        && data.titulo.size() >= 1
+        && data.titulo.size() <= 120
+        && data.contenido is string
+        && data.contenido.size() >= 1
+        && data.contenido.size() <= 4000
+        && data.categoria is string
+        && data.categoria.size() >= 1
+        && data.categoria.size() <= 60
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Datos privados aislados estrictamente por propietario: usuarios/{uid}/elementos/{elementoId}
+    match /usuarios/{uid}/elementos/{elementoId} {
+      allow get: if isOwner(uid) && isValidId(uid) && isValidId(elementoId);
+
+      allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isVerified()
+        && isValidId(uid)
+        && isValidId(elementoId)
+        && isValidElemento(incoming(), uid)
+        && isOwner(uid)
+        && incoming().keys().hasAll([
+          'ownerUid',
+          'tipo',
+          'titulo',
+          'contenido',
+          'categoria',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerUid',
+          'tipo',
+          'titulo',
+          'contenido',
+          'categoria',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isVerified()
+        && isValidElemento(incoming(), uid)
+        && isOwner(uid)
+        && isValidId(uid)
+        && isValidId(elementoId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'tipo',
+          'titulo',
+          'contenido',
+          'categoria',
+          'updatedAt'
+        ]);
+
+      allow delete: if isOwner(uid) && isValidId(uid) && isValidId(elementoId);
+    }
+  }
+}
