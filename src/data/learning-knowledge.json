@@ -1,0 +1,38 @@
+[
+  {
+    "id": "ctrl-spectrum",
+    "group": "controladores",
+    "title": "Cómo viajan las señales (espectro EM y cables)",
+    "summary": "Los teclados y periféricos envían datos por cable USB o radio (Bluetooth / 2.4 GHz dentro del espectro electromagnético). El sistema lee los reportes HID y los traduce a acciones.",
+    "keyFact": "USB y Bluetooth usan protocolos HID estándar; no requieren drivers propietarios para teclas básicas.",
+    "targetView": "toolbox",
+    "cta": "Abrir Controladores"
+  },
+  {
+    "id": "ctrl-scripts",
+    "group": "controladores",
+    "title": "Scripts seguros y reversibles para Linux",
+    "summary": "Blue Codet genera scripts claros de diagnóstico, distribución y remapeo (setxkbmap, hwdb, python3-evdev) con instrucciones para deshacer cada cambio.",
+    "keyFact": "Ningún script se ejecuta solo: tú lo descargas, lo revisas y decides si aplicarlo.",
+    "targetView": "toolbox",
+    "cta": "Ir a Navaja / Scripts"
+  },
+  {
+    "id": "agent-local",
+    "group": "agente",
+    "title": "Agente local con Ollama y SQLite",
+    "summary": "El agente opcional corre únicamente en tu computador (127.0.0.1) con Ollama y memoria local SQLite + FTS5. No envía tus archivos a servicios de pago ni expone claves.",
+    "keyFact": "Sin el servidor local encendido, el agente permanece dormido y la suite sigue funcionando offline.",
+    "targetView": "settings",
+    "cta": "Abrir Ajustes y Agente"
+  },
+  {
+    "id": "agent-loop",
+    "group": "agente",
+    "title": "Bucle acotado y puerta de seguridad",
+    "summary": "Cada tarea sigue pasos cortos (Entender, Buscar, Ejecutar herramienta, Verificar y Guardar/Deshacer) con permisos graduados (1 Observar, 2 Proponer, 3 Aplicar).",
+    "keyFact": "Los cambios de código requieren vista previa y aprobación explícita antes de escribirse.",
+    "targetView": "settings",
+    "cta": "Ver Panel de control"
+  }
+]
