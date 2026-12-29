@@ -7,6 +7,12 @@ import {DEFAULT_CONTAINMENT_STATE, type ContainmentState} from './containment';
 import {DEFAULT_LEARNING_STATE, type LearningState} from './learning';
 import type {LegalCountryCode} from './legalDoctor';
 import {DEFAULT_TOOLBOX_STATE, type ToolboxState} from './toolbox';
+import {
+  loadWolfState,
+  normalizeWolfState,
+  saveWolfState,
+  type WolfMascotState,
+} from './wolfMascot';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -121,6 +127,7 @@ export interface BackupPayload {
   adaptive?: AdaptiveState;
   toolbox?: ToolboxState;
   containment?: ContainmentState;
+  wolf?: WolfMascotState;
 }
 
 const KEYS = {
@@ -453,6 +460,7 @@ export function createBackupData(): BackupPayload {
     adaptive: loadAdaptiveState(),
     toolbox: loadToolboxState(),
     containment: loadContainmentState(),
+    wolf: loadWolfState(),
   };
 }
 
@@ -561,6 +569,8 @@ export function parseBackupFile(raw: string): BackupPayload {
     calmMode: Boolean(data.containment?.calmMode),
   };
 
+  const wolf = data.wolf ? normalizeWolfState(data.wolf) : undefined;
+
   return {
     app: 'Blue Codet',
     schemaVersion: 1,
@@ -575,6 +585,7 @@ export function parseBackupFile(raw: string): BackupPayload {
     adaptive,
     toolbox,
     containment,
+    ...(wolf ? {wolf} : {}),
   };
 }
 
@@ -589,6 +600,7 @@ export function applyBackupData(backup: BackupPayload): void {
   if (backup.adaptive) saveAdaptiveState(backup.adaptive);
   if (backup.toolbox) saveToolboxState(backup.toolbox);
   if (backup.containment) saveContainmentState(backup.containment);
+  if (backup.wolf) saveWolfState(backup.wolf);
 }
 
 export async function requestPersistentStorage(): Promise<boolean> {

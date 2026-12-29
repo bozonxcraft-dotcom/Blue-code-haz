@@ -4,6 +4,8 @@ import {
   EyeOff,
   Lock,
   Move,
+  RefreshCw,
+  Settings,
   ShieldCheck,
   Sparkles,
   X,
@@ -11,17 +13,23 @@ import {
 import {agentLogin, probeAgentStatus} from '../lib/agentClient';
 import {useDialogA11y} from '../lib/useDialogA11y';
 import {
+  WOLF_OPEN_ONBOARDING_EVENT,
+  WOLF_SAFE_SPOTS,
   WOLF_UPDATED_EVENT,
   clampWolfPosition,
-  getDayGreeting,
+  getDayGreetingCard,
+  getMoodMeta,
   getToneMeta,
-  getToolAdvice,
-  getTrivialPhrases,
+  getToolAdviceCards,
+  getTrivialPhraseCards,
   loadWolfState,
-  pickRandomPhrase,
+  pickRandomPhraseCard,
+  resolveAutoMood,
   saveWolfState,
   type WolfGender,
   type WolfMascotState,
+  type WolfPhrase,
+  type WolfPhraseKind,
   type WolfTone,
 } from '../lib/wolfMascot';
 import type {AppView} from './AppHeader';
@@ -34,16 +42,10 @@ export interface BlueWolfCompanionProps {
   adminActive: boolean;
   onAdminToken: (token: string) => void;
   onOpenAdminPanel: () => void;
+  onOpenMascotSettings: () => void;
 }
 
 const TONE_OPTIONS: ReadonlyArray<WolfTone> = ['amable', 'equilibrado', 'acido'];
-
-const SAFE_SPOTS: ReadonlyArray<{xPct: number; yPct: number}> = [
-  {xPct: 4, yPct: 80},
-  {xPct: 4, yPct: 16},
-  {xPct: 84, yPct: 16},
-  {xPct: 4, yPct: 50},
-];
 
 export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
   activeView,
@@ -51,6 +53,7 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
   adminActive,
   onAdminToken,
   onOpenAdminPanel,
+  onOpenMascotSettings,
 }) => {
   const [state, setState] = useState<WolfMascotState>(() => loadWolfState());
   const [onboardingOpen, setOnboardingOpen] = useState<boolean>(
@@ -60,8 +63,22 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
   const [pendingTone, setPendingTone] = useState<WolfTone>(() => loadWolfState().tone);
 
   const [bubbleOpen, setBubbleOpen] = useState(false);
-  const [phrase, setPhrase] = useState('');
-  const [phraseKind, setPhraseKind] = useState<'dia' | 'herramienta' | 'trivial'>('dia');
+  const [tonePickerOpen, setTonePickerOpen] = useState(false);
+  const [clockTick, setClockTick] = useState(0);
+  const [phraseCard, setPhraseCard] = useState<WolfPhrase | null>(null);
+  const stateRef = useRef<WolfMascotState>(state);
+  stateRef.current = state;
+  const prevContextRef = useRef<{
+    view: AppView;
+    gender: WolfGender;
+    tone: WolfTone;
+    allowExJokes: boolean;
+  }>({
+    view: activeView,
+    gender: state.gender,
+    tone: state.tone,
+    allowExJokes: state.allowExJokes,
+  });
 
   // Triple llamada para abrir la barra segura de acceso administrador
   const callTimestampsRef = useRef<number[]>([]);
@@ -89,15 +106,47 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
     saveWolfState(next);
   }, []);
 
-  // Sincronización en vivo cuando el usuario cambia ajustes en «Configurar mascota»
+  // Sincronización en vivo cuando el usuario cambia ajustes o repite la bienvenida desde «Mascota»
   useEffect(() => {
     const onUpdated = (e: Event) => {
       const custom = e as CustomEvent<WolfMascotState>;
       if (custom.detail) setState(custom.detail);
       else setState(loadWolfState());
     };
+    const onOpenOnboarding = () => {
+      const latest = loadWolfState();
+      setState(latest);
+      setPendingGender(latest.gender);
+      setPendingTone(latest.tone);
+      setBubbleOpen(false);
+      setOnboardingOpen(true);
+    };
     window.addEventListener(WOLF_UPDATED_EVENT, onUpdated);
-    return () => window.removeEventListener(WOLF_UPDATED_EVENT, onUpdated);
+    window.addEventListener(WOLF_OPEN_ONBOARDING_EVENT, onOpenOnboarding);
+    return () => {
+      window.removeEventListener(WOLF_UPDATED_EVENT, onUpdated);
+      window.removeEventListener(WOLF_OPEN_ONBOARDING_EVENT, onOpenOnboarding);
+    };
+  }, []);
+
+  // Reajusta la posición si cambia Modo Escritorio o el tamaño de ventana
+  useEffect(() => {
+    const syncBounds = () => {
+      const latest = stateRef.current;
+      const clamped = clampWolfPosition(latest.xPct, latest.yPct, desktopMode);
+      if (clamped.xPct !== latest.xPct || clamped.yPct !== latest.yPct) {
+        persist({...latest, xPct: clamped.xPct, yPct: clamped.yPct});
+      }
+    };
+    syncBounds();
+    window.addEventListener('resize', syncBounds);
+    return () => window.removeEventListener('resize', syncBounds);
+  }, [desktopMode, persist]);
+
+  // Refresco liviano cada 5 min para transición natural a modo dormilón de noche
+  useEffect(() => {
+    const id = window.setInterval(() => setClockTick((n) => n + 1), 300_000);
+    return () => window.clearInterval(id);
   }, []);
 
   const closeOnboarding = useCallback(() => {
@@ -108,40 +157,86 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
   useDialogA11y(onboardingOpen, onboardRef, closeOnboarding);
 
   const refreshPhrase = useCallback(
-    (kind: 'dia' | 'herramienta' | 'trivial', st: WolfMascotState = state, exclude?: string) => {
-      setPhraseKind(kind);
+    (kind: WolfPhraseKind, st: WolfMascotState = stateRef.current, exclude?: string) => {
       if (kind === 'dia') {
-        setPhrase(getDayGreeting(st.gender, st.tone));
+        setPhraseCard(getDayGreetingCard(st.gender, st.tone, st.allowExJokes));
       } else if (kind === 'herramienta') {
-        setPhrase(pickRandomPhrase(getToolAdvice(activeView, st.gender, st.tone), exclude));
+        setPhraseCard(
+          pickRandomPhraseCard(
+            getToolAdviceCards(activeView, st.gender, st.tone, st.allowExJokes),
+            exclude,
+          ),
+        );
       } else {
-        setPhrase(pickRandomPhrase(getTrivialPhrases(st.gender, st.tone), exclude));
+        setPhraseCard(
+          pickRandomPhraseCard(
+            getTrivialPhraseCards(st.gender, st.tone, st.allowExJokes),
+            exclude,
+          ),
+        );
       }
     },
-    [activeView, state],
+    [activeView],
   );
 
-  // Actualiza el consejo al cambiar de vista, perfil o tono con la burbuja abierta
+  // Actualiza el mensaje solo cuando cambia realmente la vista o preferencias (sin pisar el saludo al abrir)
   useEffect(() => {
+    const prev = prevContextRef.current;
+    const viewChanged = prev.view !== activeView;
+    const prefsChanged =
+      prev.gender !== state.gender ||
+      prev.tone !== state.tone ||
+      prev.allowExJokes !== state.allowExJokes;
+
+    prevContextRef.current = {
+      view: activeView,
+      gender: state.gender,
+      tone: state.tone,
+      allowExJokes: state.allowExJokes,
+    };
+
     if (!bubbleOpen) return;
-    setPhrase(getToolAdvice(activeView, state.gender, state.tone)[0]);
-    setPhraseKind('herramienta');
-  }, [activeView, state.gender, state.tone, bubbleOpen]);
+    if (viewChanged) {
+      setPhraseCard(
+        pickRandomPhraseCard(
+          getToolAdviceCards(activeView, state.gender, state.tone, state.allowExJokes),
+        ),
+      );
+    } else if (prefsChanged) {
+      const currentKind = phraseCard?.kind ?? 'dia';
+      refreshPhrase(currentKind, state);
+    }
+  }, [
+    activeView,
+    state.gender,
+    state.tone,
+    state.allowExJokes,
+    bubbleOpen,
+    phraseCard?.kind,
+    refreshPhrase,
+    state,
+  ]);
 
   const handleConfirmOnboarding = () => {
+    const latest = stateRef.current;
     const next: WolfMascotState = {
-      ...state,
+      ...latest,
       setupDone: true,
       dismissed: false,
       visible: true,
       gender: pendingGender,
       tone: pendingTone,
     };
+    prevContextRef.current = {
+      view: activeView,
+      gender: next.gender,
+      tone: next.tone,
+      allowExJokes: next.allowExJokes,
+    };
     persist(next);
     setOnboardingOpen(false);
+    setPhraseCard(getDayGreetingCard(next.gender, next.tone, next.allowExJokes));
     setBubbleOpen(true);
-    setPhrase(getDayGreeting(next.gender, next.tone));
-    setPhraseKind('dia');
   };
 
   const handleWolfCall = () => {
@@ -162,18 +257,20 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
     }
 
     if (!bubbleOpen) {
+      refreshPhrase('dia', stateRef.current);
       setBubbleOpen(true);
-      refreshPhrase('dia');
     } else {
-      refreshPhrase(phraseKind === 'trivial' ? 'herramienta' : 'trivial', state, phrase);
+      const nextKind: WolfPhraseKind =
+        phraseCard?.kind === 'trivial' ? 'herramienta' : 'trivial';
+      refreshPhrase(nextKind, stateRef.current, phraseCard?.text);
     }
   };
 
   const handleCycleSpot = () => {
-    const idx = SAFE_SPOTS.findIndex(
+    const idx = WOLF_SAFE_SPOTS.findIndex(
       (s) => Math.abs(s.xPct - state.xPct) < 8 && Math.abs(s.yPct - state.yPct) < 8,
     );
-    const nextSpot = SAFE_SPOTS[(idx + 1) % SAFE_SPOTS.length];
+    const nextSpot = WOLF_SAFE_SPOTS[(idx + 1) % WOLF_SAFE_SPOTS.length];
     const pos = clampWolfPosition(nextSpot.xPct, nextSpot.yPct, desktopMode);
     persist({...state, xPct: pos.xPct, yPct: pos.yPct});
   };
@@ -220,7 +317,7 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
     if (drag.moved) {
-      const next = {...state, xPct: drag.lastX, yPct: drag.lastY};
+      const next = {...stateRef.current, xPct: drag.lastX, yPct: drag.lastY};
       persist(next);
     } else {
       handleWolfCall();
@@ -283,8 +380,44 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
     }
   };
 
-  const openLeftSide = state.xPct > 52;
-  const openBelow = state.yPct < 36;
+  const handleQuickTone = (nextTone: WolfTone) => {
+    const latest = stateRef.current;
+    if (latest.tone === nextTone) return;
+    const next: WolfMascotState = {
+      ...latest,
+      setupDone: true,
+      dismissed: false,
+      tone: nextTone,
+    };
+    persist(next);
+    const currentKind = phraseCard?.kind ?? 'dia';
+    refreshPhrase(currentKind, next);
+  };
+
+  const bubbleNearCenter = state.xPct > 22 && state.xPct < 78;
+  const openLeftSide = state.xPct >= 78;
+  const openBelow = state.yPct < 38;
+  const bubblePosClass = bubbleNearCenter
+    ? 'fixed left-4 right-4 mx-auto w-auto max-w-[320px]'
+    : `absolute w-[min(88vw,312px)] ${openLeftSide ? 'right-0' : 'left-0'} ${openBelow ? 'top-12' : 'bottom-12'}`;
+  const bubblePosStyle: React.CSSProperties = bubbleNearCenter
+    ? openBelow
+      ? {top: `calc(${state.yPct}% + 52px)`}
+      : {bottom: `calc(${100 - state.yPct}% + 10px)`}
+    : {};
+
+  // clockTick fuerza reevaluación nocturna cada 5 min sin escribir en disco
+  const nowDate = clockTick >= 0 ? new Date() : new Date();
+  const autoMood = resolveAutoMood(activeView, state.tone, nowDate);
+  const currentMood = bubbleOpen && phraseCard ? phraseCard.mood : autoMood;
+  const onboardingMood = resolveAutoMood(activeView, pendingTone, nowDate);
+  const activeKind: WolfPhraseKind = phraseCard?.kind ?? 'dia';
+  const kindLabel =
+    activeKind === 'dia'
+      ? 'Saludo del día'
+      : activeKind === 'herramienta'
+        ? 'Consejo'
+        : 'Frase trivial';
 
   // Pantalla de elección inicial (Hombre / Mujer) antes de activar a Robetbot
   if (onboardingOpen) {
@@ -305,7 +438,7 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <BlueWolfSvg tone={pendingTone} size={46} />
+              <BlueWolfSvg tone={pendingTone} mood={onboardingMood} size={52} />
               <div>
                 <h2 id="wolf-onboard-title" className="text-base font-bold" style={{color: 'var(--text-primary)'}}>
                   Robetbot
@@ -454,27 +587,27 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
           aria-label="Mensaje de Robetbot"
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
+              if (tonePickerOpen) {
+                setTonePickerOpen(false);
+                return;
+              }
               setBubbleOpen(false);
               wolfBtnRef.current?.focus();
             }
           }}
-          className={`calm-surface b3-panel-in absolute w-[min(88vw,280px)] space-y-2.5 p-3 shadow-2xl ${
-            openLeftSide ? 'right-0' : 'left-0'
-          } ${openBelow ? 'top-12' : 'bottom-12'}`}
+          className={`calm-surface b3-panel-in space-y-2.5 p-3.5 shadow-2xl ${bubblePosClass}`}
           style={{
+            ...bubblePosStyle,
             backgroundColor: 'var(--bg-surface)',
             borderColor: adminActive ? '#10B981' : 'var(--border-hairline)',
             borderRadius: 'var(--radius-card)',
           }}
         >
-          {/* Nombre + tono + 3 iconos (mover, ocultar, cerrar) */}
+          {/* Fila 1: Nombre + 4 acciones táctiles (mover, configurar, ocultar, cerrar) */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-xs font-bold" style={{color: 'var(--text-primary)'}}>
+              <span className="truncate text-sm font-bold" style={{color: 'var(--text-primary)'}}>
                 Robetbot
-              </span>
-              <span className="text-[11px]" style={{color: 'var(--accent-text)'}}>
-                · {getToneMeta(state.tone).short}
               </span>
               {adminActive && (
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-500" aria-label="Administrador activo" />
@@ -487,7 +620,7 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
                 onClick={handleCycleSpot}
                 aria-label="Mover mascota a otra esquina"
                 title="Mover"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:border-[var(--border-strong)]"
+                className="flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
                 style={{
                   backgroundColor: 'var(--bg-subtle)',
                   borderColor: 'var(--border-hairline)',
@@ -498,10 +631,31 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => persist({...state, visible: false})}
+                onClick={() => {
+                  setBubbleOpen(false);
+                  setTonePickerOpen(false);
+                  onOpenMascotSettings();
+                }}
+                aria-label="Configurar mascota"
+                title="Configurar"
+                className="flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+                style={{
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <Settings className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTonePickerOpen(false);
+                  persist({...state, visible: false});
+                }}
                 aria-label="Ocultar mascota"
                 title="Ocultar"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:border-[var(--border-strong)]"
+                className="flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
                 style={{
                   backgroundColor: 'var(--bg-subtle)',
                   borderColor: 'var(--border-hairline)',
@@ -513,12 +667,13 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  setTonePickerOpen(false);
                   setBubbleOpen(false);
                   wolfBtnRef.current?.focus();
                 }}
                 aria-label="Cerrar mensaje"
                 title="Cerrar"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:border-[var(--border-strong)]"
+                className="flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
                 style={{
                   backgroundColor: 'var(--bg-subtle)',
                   borderColor: 'var(--border-hairline)',
@@ -530,13 +685,116 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
             </div>
           </div>
 
+          {/* Fila 2: metadatos limpios + botón discreto para cambiar tono en el momento */}
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <p className="min-w-0 truncate" style={{color: 'var(--text-muted)'}}>
+              {getToneMeta(state.tone).short} · {getMoodMeta(currentMood).label} · {kindLabel}
+            </p>
+            <button
+              type="button"
+              aria-expanded={tonePickerOpen}
+              onClick={() => setTonePickerOpen((v) => !v)}
+              className="shrink-0 font-semibold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              style={{color: 'var(--accent-text)'}}
+            >
+              {tonePickerOpen ? 'Listo' : 'Tono'}
+            </button>
+          </div>
+
+          {tonePickerOpen && (
+            <div
+              className="grid grid-cols-3 gap-1.5 border p-1"
+              role="group"
+              aria-label="Cambiar tono rápido"
+              style={{
+                backgroundColor: 'var(--bg-subtle)',
+                borderColor: 'var(--border-hairline)',
+                borderRadius: 'var(--radius-sm)',
+              }}
+            >
+              {TONE_OPTIONS.map((t) => {
+                const active = state.tone === t;
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => handleQuickTone(t)}
+                    className={`min-h-[34px] px-2 text-[11px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] ${
+                      active ? 'text-white' : ''
+                    }`}
+                    style={{
+                      backgroundColor: active ? 'var(--accent)' : 'transparent',
+                      borderRadius: 'var(--radius-sm)',
+                      color: active ? undefined : 'var(--text-secondary)',
+                    }}
+                  >
+                    {getToneMeta(t).short}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Mensaje con contraste WCAG AA */}
           <p
             aria-live="polite"
-            className="text-xs leading-relaxed"
-            style={{color: 'var(--text-secondary)'}}
+            className="text-[13px] leading-relaxed"
+            style={{color: 'var(--text-primary)'}}
           >
-            {phrase || getDayGreeting(state.gender, state.tone)}
+            {phraseCard?.text ??
+              getDayGreetingCard(state.gender, state.tone, state.allowExJokes).text}
           </p>
+
+          {/* Acciones rápidas de frase */}
+          <div
+            className="grid grid-cols-3 gap-1.5 border-t pt-2.5"
+            style={{borderColor: 'var(--border-hairline)'}}
+          >
+            <button
+              type="button"
+              aria-pressed={activeKind === 'dia'}
+              onClick={() => refreshPhrase('dia', stateRef.current)}
+              className="min-h-[40px] border px-2 text-xs font-semibold whitespace-nowrap transition-colors hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+              style={{
+                backgroundColor: activeKind === 'dia' ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                borderColor: activeKind === 'dia' ? 'var(--accent)' : 'var(--border-hairline)',
+                borderRadius: 'var(--radius-sm)',
+                color: activeKind === 'dia' ? 'var(--accent-text)' : 'var(--text-secondary)',
+              }}
+            >
+              Día
+            </button>
+            <button
+              type="button"
+              aria-pressed={activeKind === 'herramienta'}
+              onClick={() => refreshPhrase('herramienta', stateRef.current, phraseCard?.text)}
+              className="min-h-[40px] border px-2 text-xs font-semibold whitespace-nowrap transition-colors hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+              style={{
+                backgroundColor: activeKind === 'herramienta' ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                borderColor: activeKind === 'herramienta' ? 'var(--accent)' : 'var(--border-hairline)',
+                borderRadius: 'var(--radius-sm)',
+                color: activeKind === 'herramienta' ? 'var(--accent-text)' : 'var(--text-secondary)',
+              }}
+            >
+              Consejo
+            </button>
+            <button
+              type="button"
+              aria-pressed={activeKind === 'trivial'}
+              onClick={() => refreshPhrase('trivial', stateRef.current, phraseCard?.text)}
+              className="flex min-h-[40px] items-center justify-center gap-1 border px-2 text-xs font-semibold whitespace-nowrap transition-colors hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+              style={{
+                backgroundColor: activeKind === 'trivial' ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                borderColor: activeKind === 'trivial' ? 'var(--accent)' : 'var(--border-hairline)',
+                borderRadius: 'var(--radius-sm)',
+                color: activeKind === 'trivial' ? 'var(--accent-text)' : 'var(--text-secondary)',
+              }}
+            >
+              <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Otra
+            </button>
+          </div>
 
           {/* Barra segura de modo administrador (tras llamarla 3 veces) */}
           {adminBarOpen && (
@@ -622,7 +880,12 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
         title="Robetbot · Pulsa para hablar, arrastra para mover"
         className="flex h-11 w-11 cursor-grab items-center justify-center rounded-lg bg-transparent p-0 transition-transform active:cursor-grabbing active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
       >
-        <BlueWolfSvg tone={state.tone} adminActive={adminActive} size={40} />
+        <BlueWolfSvg
+          tone={state.tone}
+          mood={currentMood}
+          adminActive={adminActive}
+          size={44}
+        />
       </button>
     </div>
   );

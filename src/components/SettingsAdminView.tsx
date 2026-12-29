@@ -81,6 +81,7 @@ interface SettingsAdminViewProps {
   onExportBackup?: () => void;
   externalToken?: string | null;
   onAdminTokenChange?: (token: string | null) => void;
+  initialTabRequest?: {tab: 'mascota'; seq: number} | null;
 }
 
 type AdminTab =
@@ -122,6 +123,7 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
   onExportBackup,
   externalToken = null,
   onAdminTokenChange,
+  initialTabRequest = null,
 }) => {
   const [fullRepoMode, setFullRepoMode] = useState<boolean>(
     () => Boolean(externalToken) || loadFullRepoPref(),
@@ -131,9 +133,21 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
   const [token, setToken] = useState<string | null>(externalToken);
   const [passwordInput, setPasswordInput] = useState<string>('');
   const [authError, setAuthError] = useState<string | null>(null);
-  const [tab, setTab] = useState<AdminTab>('chat');
-  const [offlineTab, setOfflineTab] = useState<'resumen' | 'mascota' | 'bucle' | 'habilidades' | 'biblioteca' | 'practica' | 'nube'>('resumen');
+  const [tab, setTab] = useState<AdminTab>(() =>
+    initialTabRequest?.tab === 'mascota' ? 'mascota' : 'chat',
+  );
+  const [offlineTab, setOfflineTab] = useState<'resumen' | 'mascota' | 'bucle' | 'habilidades' | 'biblioteca' | 'practica' | 'nube'>(() =>
+    initialTabRequest?.tab === 'mascota' ? 'mascota' : 'resumen',
+  );
   const [notice, setNotice] = useState<{type: 'ok' | 'error'; text: string} | null>(null);
+
+  useEffect(() => {
+    if (!initialTabRequest) return;
+    if (initialTabRequest.tab === 'mascota') {
+      setOfflineTab('mascota');
+      setTab('mascota');
+    }
+  }, [initialTabRequest]);
 
   // Chat
   const [chatItems, setChatItems] = useState<ChatItem[]>([]);
@@ -633,7 +647,11 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
                   </div>
                 }
               >
-                <MascotSettingsPanel agentAwake={Boolean(status.available)} adminActive={Boolean(token)} />
+                <MascotSettingsPanel
+                  agentAwake={Boolean(status.available)}
+                  adminActive={Boolean(token)}
+                  desktopMode={Boolean(desktopMode)}
+                />
               </Suspense>
             )}
             {offlineTab === 'bucle' && <AgentLoopPreviewPanel connected={false} />}
@@ -839,7 +857,11 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
                 </div>
               }
             >
-              <MascotSettingsPanel agentAwake={Boolean(status.available)} adminActive={Boolean(token)} />
+              <MascotSettingsPanel
+                agentAwake={Boolean(status.available)}
+                adminActive={Boolean(token)}
+                desktopMode={Boolean(desktopMode)}
+              />
             </Suspense>
           )}
 

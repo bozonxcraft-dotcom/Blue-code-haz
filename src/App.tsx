@@ -148,8 +148,16 @@ function loadDesktopMode(): boolean {
   }
 }
 
-function ViewLoadingFallback() {
-  return <BlueWolfLoader label="Cargando herramienta…" />;
+function ViewLoadingFallback({view}: {view?: AppView}) {
+  const mood =
+    view === 'learn'
+      ? 'estudiando'
+      : view === 'doctor' || view === 'legal'
+        ? 'alerta'
+        : view === 'containment'
+          ? 'amable'
+          : 'feliz';
+  return <BlueWolfLoader label="Cargando herramienta…" mood={mood} />;
 }
 
 const MODE_B3_MODEL: Record<AppView, string> = {
@@ -215,6 +223,10 @@ export default function App() {
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [settingsTabRequest, setSettingsTabRequest] = useState<{
+    tab: 'mascota';
+    seq: number;
+  } | null>(null);
 
   useEffect(() => {
     const onShortcut = (e: KeyboardEvent) => {
@@ -818,7 +830,7 @@ export default function App() {
           />
         )}
 
-        <Suspense fallback={<ViewLoadingFallback />}>
+        <Suspense fallback={<ViewLoadingFallback view={activeView} />}>
           {activeView === 'home' && desktopMode && (
             <DesktopHome
               onSelectTool={handleNavigate}
@@ -833,7 +845,7 @@ export default function App() {
         </Suspense>
 
         {activeView !== 'home' && (
-          <Suspense fallback={<ViewLoadingFallback />}>
+          <Suspense fallback={<ViewLoadingFallback view={activeView} />}>
             {(() => {
               const viewContent = (
                 <>
@@ -944,6 +956,7 @@ export default function App() {
               onExportBackup={handleExportBackup}
               externalToken={adminToken}
               onAdminTokenChange={setAdminToken}
+              initialTabRequest={settingsTabRequest}
             />
           )}
                 </>
@@ -1031,6 +1044,13 @@ export default function App() {
             setAgentAwake(true);
           }}
           onOpenAdminPanel={() => handleNavigate('settings')}
+          onOpenMascotSettings={() => {
+            setSettingsTabRequest((prev) => ({
+              tab: 'mascota',
+              seq: (prev?.seq ?? 0) + 1,
+            }));
+            handleNavigate('settings');
+          }}
         />
       </Suspense>
 

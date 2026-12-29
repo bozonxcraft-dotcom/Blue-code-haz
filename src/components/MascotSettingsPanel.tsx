@@ -1,18 +1,27 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {Bot, Eye, EyeOff, RefreshCw, RotateCcw} from 'lucide-react';
+import {Bot, Eye, EyeOff, Loader2, MapPin, RefreshCw, RotateCcw, Sparkles} from 'lucide-react';
 import {
   DEFAULT_WOLF_STATE,
+  WOLF_MOODS,
+  WOLF_SAFE_SPOTS,
   WOLF_UPDATED_EVENT,
+  clampWolfPosition,
   getAgentFriendLine,
-  getDayGreeting,
+  getDayGreetingCard,
+  getMoodMeta,
   getToneMeta,
-  getToolAdvice,
-  getTrivialPhrases,
+  getToolAdviceCards,
+  getTrivialPhraseCards,
   loadWolfState,
-  pickRandomPhrase,
+  openWolfOnboarding,
+  pickRandomPhraseCard,
   saveWolfState,
   type WolfGender,
   type WolfMascotState,
+  type WolfMood,
+  type WolfPhrase,
+  type WolfPhraseKind,
+  type WolfSafeSpot,
   type WolfTone,
 } from '../lib/wolfMascot';
 import {BlueWolfSvg} from './BlueWolfAvatar';
@@ -21,6 +30,7 @@ import {SleepingAgentMascot} from './SleepingAgentBadge';
 interface MascotSettingsPanelProps {
   agentAwake: boolean;
   adminActive: boolean;
+  desktopMode?: boolean;
 }
 
 const TONES: ReadonlyArray<WolfTone> = ['amable', 'equilibrado', 'acido'];
@@ -28,13 +38,15 @@ const TONES: ReadonlyArray<WolfTone> = ['amable', 'equilibrado', 'acido'];
 export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
   agentAwake,
   adminActive,
+  desktopMode = false,
 }) => {
   const [state, setState] = useState<WolfMascotState>(() => loadWolfState());
-  const [phraseKind, setPhraseKind] = useState<'dia' | 'herramienta' | 'trivial'>('dia');
-  const [phrase, setPhrase] = useState<string>(() => {
+  const [phraseCard, setPhraseCard] = useState<WolfPhrase>(() => {
     const initial = loadWolfState();
-    return getDayGreeting(initial.gender, initial.tone);
+    return getDayGreetingCard(initial.gender, initial.tone, initial.allowExJokes);
   });
+  const [previewMood, setPreviewMood] = useState<WolfMood | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   useEffect(() => {
     const onUpdated = (e: Event) => {
@@ -52,14 +64,23 @@ export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
   }, []);
 
   const refreshPhrase = useCallback(
-    (kind: 'dia' | 'herramienta' | 'trivial', st: WolfMascotState = state, exclude?: string) => {
-      setPhraseKind(kind);
+    (kind: WolfPhraseKind, st: WolfMascotState = state, exclude?: string) => {
       if (kind === 'dia') {
-        setPhrase(getDayGreeting(st.gender, st.tone));
+        setPhraseCard(getDayGreetingCard(st.gender, st.tone, st.allowExJokes));
       } else if (kind === 'herramienta') {
-        setPhrase(pickRandomPhrase(getToolAdvice('settings', st.gender, st.tone), exclude));
+        setPhraseCard(
+          pickRandomPhraseCard(
+            getToolAdviceCards('settings', st.gender, st.tone, st.allowExJokes),
+            exclude,
+          ),
+        );
       } else {
-        setPhrase(pickRandomPhrase(getTrivialPhrases(st.gender, st.tone), exclude));
+        setPhraseCard(
+          pickRandomPhraseCard(
+            getTrivialPhraseCards(st.gender, st.tone, st.allowExJokes),
+            exclude,
+          ),
+        );
       }
     },
     [state],
@@ -68,31 +89,66 @@ export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
   const handleTone = (tone: WolfTone) => {
     const next: WolfMascotState = {...state, setupDone: true, dismissed: false, tone};
     persist(next);
-    refreshPhrase(phraseKind, next);
+    refreshPhrase(phraseCard.kind, next);
   };
 
   const handleGender = (gender: WolfGender) => {
     const next: WolfMascotState = {...state, setupDone: true, dismissed: false, gender};
     persist(next);
-    refreshPhrase(phraseKind, next);
+    refreshPhrase(phraseCard.kind, next);
   };
 
-  const handleResetPosition = () => {
+  const handleToggleExJokes = () => {
+    const next: WolfMascotState = {
+      ...state,
+      setupDone: true,
+      dismissed: false,
+      allowExJokes: !state.allowExJokes,
+    };
+    persist(next);
+    refreshPhrase(phraseCard.kind, next);
+  };
+
+  const handleMoveToSpot = (spot: WolfSafeSpot) => {
+    const pos = clampWolfPosition(spot.xPct, spot.yPct, desktopMode);
     persist({
       ...state,
       setupDone: true,
       dismissed: false,
       visible: true,
-      xPct: DEFAULT_WOLF_STATE.xPct,
-      yPct: DEFAULT_WOLF_STATE.yPct,
+      xPct: pos.xPct,
+      yPct: pos.yPct,
     });
   };
+
+  const handleResetPosition = () => {
+    const pos = clampWolfPosition(
+      DEFAULT_WOLF_STATE.xPct,
+      DEFAULT_WOLF_STATE.yPct,
+      desktopMode,
+    );
+    persist({
+      ...state,
+      setupDone: true,
+      dismissed: false,
+      visible: true,
+      xPct: pos.xPct,
+      yPct: pos.yPct,
+    });
+  };
+
+  const handleReplayWelcome = () => {
+    openWolfOnboarding();
+  };
+
+  const activePreviewMood = previewMood ?? phraseCard.mood;
 
   const friendLine = getAgentFriendLine({
     agentAwake,
     adminActive,
     gender: state.gender,
     tone: state.tone,
+    allowExJokes: state.allowExJokes,
   });
 
   return (
@@ -101,16 +157,31 @@ export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
       className="calm-surface space-y-6 p-5 sm:p-6"
       style={{borderRadius: 'var(--radius-card)'}}
     >
-      {/* Cabecera compacta con vista previa flotante sin círculo */}
+      {/* Cabecera compacta con vista previa animada */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <BlueWolfSvg tone={state.tone} adminActive={adminActive} size={52} />
+          <div className="relative flex flex-col items-center">
+            <BlueWolfSvg
+              tone={state.tone}
+              mood={activePreviewMood}
+              loading={previewLoading}
+              adminActive={adminActive}
+              size={68}
+            />
+            {previewLoading && (
+              <span
+                aria-hidden="true"
+                className="wolf-shadow-pulse -mt-1 h-1.5 w-10 rounded-full"
+                style={{backgroundColor: 'var(--accent)'}}
+              />
+            )}
+          </div>
           <div>
             <h2 className="text-base font-bold sm:text-lg" style={{color: 'var(--text-primary)'}}>
               Configurar mascota
             </h2>
             <p className="text-xs sm:text-sm" style={{color: 'var(--text-secondary)'}}>
-              Robetbot · Tono {getToneMeta(state.tone).short.toLowerCase()} · {state.visible ? 'Visible' : 'Oculta'}
+              Robetbot · {getToneMeta(state.tone).short} · {getMoodMeta(activePreviewMood).label} · {state.visible ? 'Visible' : 'Oculta'}
             </p>
           </div>
         </div>
@@ -150,9 +221,24 @@ export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
 
           <button
             type="button"
+            onClick={handleReplayWelcome}
+            className="flex min-h-[44px] items-center gap-1.5 border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors hover:border-[var(--border-strong)] sm:text-sm"
+            style={{
+              backgroundColor: 'var(--bg-subtle)',
+              borderColor: 'var(--border-hairline)',
+              borderRadius: 'var(--radius-btn)',
+              color: 'var(--accent-text)',
+            }}
+          >
+            <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Repetir bienvenida
+          </button>
+
+          <button
+            type="button"
             onClick={handleResetPosition}
             aria-label="Mover a posición segura inferior izquierda"
-            className="flex min-h-[42px] items-center gap-1.5 border px-3.5 text-xs font-semibold transition-colors hover:border-[var(--border-strong)] sm:text-sm"
+            className="flex min-h-[44px] items-center gap-1.5 border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors hover:border-[var(--border-strong)] sm:text-sm"
             style={{
               backgroundColor: 'var(--bg-subtle)',
               borderColor: 'var(--border-hairline)',
@@ -234,6 +320,151 @@ export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
         <p className="text-xs" style={{color: 'var(--text-muted)'}}>
           {getToneMeta(state.tone).desc}
         </p>
+
+        {/* Interruptor opcional para bromas sobre ex/soledad en tono ácido */}
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 border p-3.5"
+          style={{
+            backgroundColor: 'var(--bg-subtle)',
+            borderColor: 'var(--border-hairline)',
+            borderRadius: 'var(--radius-btn)',
+          }}
+        >
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <p className="text-xs font-semibold sm:text-sm" style={{color: 'var(--text-primary)'}}>
+              Bromas sobre ex y soledad
+            </p>
+            <p className="text-xs" style={{color: 'var(--text-muted)'}}>
+              Solo aplica en humor ácido · {state.allowExJokes ? 'Activas' : 'Desactivadas (solo ironía ligera)'}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={state.allowExJokes}
+            onClick={handleToggleExJokes}
+            className="min-h-[40px] shrink-0 border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors hover:border-[var(--border-strong)]"
+            style={{
+              backgroundColor: state.allowExJokes ? 'var(--accent)' : 'var(--bg-surface)',
+              borderColor: state.allowExJokes ? 'var(--accent)' : 'var(--border-hairline)',
+              borderRadius: 'var(--radius-sm)',
+              color: state.allowExJokes ? '#FFFFFF' : 'var(--text-primary)',
+            }}
+          >
+            {state.allowExJokes ? 'Activado' : 'Desactivado'}
+          </button>
+        </div>
+      </div>
+
+      {/* Probador interactivo de expresiones y animación de carga */}
+      <div className="space-y-3 border-t pt-5" style={{borderColor: 'var(--border-hairline)'}}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold uppercase tracking-wide" style={{color: 'var(--text-muted)'}}>
+            Expresiones y animaciones
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={previewMood === null}
+              onClick={() => setPreviewMood(null)}
+              className="min-h-[38px] border px-3 text-xs font-semibold whitespace-nowrap transition-colors hover:border-[var(--border-strong)]"
+              style={{
+                backgroundColor: previewMood === null ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                borderColor: previewMood === null ? 'var(--accent)' : 'var(--border-hairline)',
+                borderRadius: 'var(--radius-sm)',
+                color: previewMood === null ? 'var(--accent-text)' : 'var(--text-secondary)',
+              }}
+            >
+              Auto
+            </button>
+            <button
+              type="button"
+              aria-pressed={previewLoading}
+              onClick={() => setPreviewLoading((v) => !v)}
+              className="flex min-h-[38px] items-center gap-1.5 border px-3 text-xs font-semibold whitespace-nowrap transition-colors hover:border-[var(--border-strong)]"
+              style={{
+                backgroundColor: previewLoading ? 'var(--accent)' : 'var(--bg-subtle)',
+                borderColor: previewLoading ? 'var(--accent)' : 'var(--border-hairline)',
+                borderRadius: 'var(--radius-sm)',
+                color: previewLoading ? '#FFFFFF' : 'var(--text-primary)',
+              }}
+            >
+              <Loader2 className={`h-3.5 w-3.5 shrink-0 ${previewLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+              {previewLoading ? 'Detener carga' : 'Probar carga'}
+            </button>
+          </div>
+        </div>
+
+        <div
+          className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+          role="group"
+          aria-label="Probar expresiones de Robetbot"
+        >
+          {WOLF_MOODS.map((m) => {
+            const active = activePreviewMood === m.id && previewMood !== null;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setPreviewMood(m.id)}
+                className="flex min-h-[44px] items-center justify-center border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors hover:border-[var(--border-strong)] sm:text-sm"
+                style={{
+                  backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                  borderColor: active ? 'var(--accent)' : 'var(--border-hairline)',
+                  borderRadius: 'var(--radius-btn)',
+                  color: active ? 'var(--accent-text)' : 'var(--text-primary)',
+                }}
+              >
+                {m.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs" style={{color: 'var(--text-muted)'}}>
+          {getMoodMeta(activePreviewMood).desc} · En Aprende se pone lentes, en Doctor/Legal saca su lupa y de noche se vuelve dormilón.
+        </p>
+      </div>
+
+      {/* Posición rápida en pantalla */}
+      <div className="space-y-2.5">
+        <p className="text-xs font-semibold uppercase tracking-wide" style={{color: 'var(--text-muted)'}}>
+          Posición rápida
+        </p>
+        <div
+          className="grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+          role="group"
+          aria-label="Elegir posición rápida de la mascota"
+        >
+          {WOLF_SAFE_SPOTS.map((spot) => {
+            const clamped = clampWolfPosition(spot.xPct, spot.yPct, desktopMode);
+            const active =
+              state.visible &&
+              Math.abs(state.xPct - clamped.xPct) < 8 &&
+              Math.abs(state.yPct - clamped.yPct) < 8;
+            return (
+              <button
+                key={spot.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleMoveToSpot(spot)}
+                className="flex min-h-[44px] items-center justify-center gap-1.5 border px-3 text-xs font-semibold whitespace-nowrap transition-colors hover:border-[var(--border-strong)] sm:text-sm"
+                style={{
+                  backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                  borderColor: active ? 'var(--accent)' : 'var(--border-hairline)',
+                  borderRadius: 'var(--radius-btn)',
+                  color: active ? 'var(--accent-text)' : 'var(--text-primary)',
+                }}
+              >
+                <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {spot.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs" style={{color: 'var(--text-muted)'}}>
+          También puedes arrastrarla libremente en pantalla o moverla con las flechas del teclado.
+        </p>
       </div>
 
       {/* Frases: Día / Consejo / Otra frase */}
@@ -246,38 +477,38 @@ export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
             <button
               type="button"
               onClick={() => refreshPhrase('dia')}
-              className="min-h-[38px] border px-3 text-xs font-semibold"
+              className="min-h-[40px] border px-3 text-xs font-semibold whitespace-nowrap"
               style={{
-                backgroundColor: phraseKind === 'dia' ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-                borderColor: phraseKind === 'dia' ? 'var(--accent)' : 'var(--border-hairline)',
+                backgroundColor: phraseCard.kind === 'dia' ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                borderColor: phraseCard.kind === 'dia' ? 'var(--accent)' : 'var(--border-hairline)',
                 borderRadius: 'var(--radius-sm)',
-                color: phraseKind === 'dia' ? 'var(--accent-text)' : 'var(--text-secondary)',
+                color: phraseCard.kind === 'dia' ? 'var(--accent-text)' : 'var(--text-secondary)',
               }}
             >
               Día
             </button>
             <button
               type="button"
-              onClick={() => refreshPhrase('herramienta')}
-              className="min-h-[38px] border px-3 text-xs font-semibold"
+              onClick={() => refreshPhrase('herramienta', state, phraseCard.text)}
+              className="min-h-[40px] border px-3 text-xs font-semibold whitespace-nowrap"
               style={{
-                backgroundColor: phraseKind === 'herramienta' ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-                borderColor: phraseKind === 'herramienta' ? 'var(--accent)' : 'var(--border-hairline)',
+                backgroundColor: phraseCard.kind === 'herramienta' ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                borderColor: phraseCard.kind === 'herramienta' ? 'var(--accent)' : 'var(--border-hairline)',
                 borderRadius: 'var(--radius-sm)',
-                color: phraseKind === 'herramienta' ? 'var(--accent-text)' : 'var(--text-secondary)',
+                color: phraseCard.kind === 'herramienta' ? 'var(--accent-text)' : 'var(--text-secondary)',
               }}
             >
               Consejo
             </button>
             <button
               type="button"
-              onClick={() => refreshPhrase('trivial', state, phrase)}
-              className="flex min-h-[38px] items-center gap-1.5 border px-3 text-xs font-semibold"
+              onClick={() => refreshPhrase('trivial', state, phraseCard.text)}
+              className="flex min-h-[40px] items-center gap-1.5 border px-3 text-xs font-semibold whitespace-nowrap"
               style={{
-                backgroundColor: phraseKind === 'trivial' ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-                borderColor: phraseKind === 'trivial' ? 'var(--accent)' : 'var(--border-hairline)',
+                backgroundColor: phraseCard.kind === 'trivial' ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                borderColor: phraseCard.kind === 'trivial' ? 'var(--accent)' : 'var(--border-hairline)',
                 borderRadius: 'var(--radius-sm)',
-                color: phraseKind === 'trivial' ? 'var(--accent-text)' : 'var(--text-secondary)',
+                color: phraseCard.kind === 'trivial' ? 'var(--accent-text)' : 'var(--text-secondary)',
               }}
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -286,18 +517,30 @@ export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
           </div>
         </div>
 
-        <p
-          aria-live="polite"
-          className="border p-4 text-sm leading-relaxed"
+        <div
+          className="space-y-1.5 border p-4"
           style={{
             backgroundColor: 'var(--bg-subtle)',
             borderColor: 'var(--border-hairline)',
             borderRadius: 'var(--radius-btn)',
-            color: 'var(--text-primary)',
           }}
         >
-          {phrase}
-        </p>
+          <p className="text-[11px] font-medium" style={{color: 'var(--text-muted)'}}>
+            {phraseCard.kind === 'dia'
+              ? 'Saludo del día'
+              : phraseCard.kind === 'herramienta'
+                ? 'Consejo de herramienta'
+                : 'Frase trivial'}{' '}
+            · Expresión: {getMoodMeta(phraseCard.mood).label}
+          </p>
+          <p
+            aria-live="polite"
+            className="text-sm leading-relaxed"
+            style={{color: 'var(--text-primary)'}}
+          >
+            {phraseCard.text}
+          </p>
+        </div>
       </div>
 
       {/* Enlace con el agente local */}
@@ -321,7 +564,7 @@ export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
       </div>
 
       <p className="text-xs" style={{color: 'var(--text-muted)'}}>
-        Toca 3 veces a Robetbot en pantalla para abrir el acceso administrador del servidor local.
+        Tu perfil, tono y posición se incluyen al exportar o restaurar tu respaldo JSON · Toca 3 veces a Robetbot para abrir el acceso administrador del servidor local.
       </p>
     </section>
   );

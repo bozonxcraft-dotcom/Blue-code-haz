@@ -633,8 +633,24 @@
   .mode-stage section.calm-surface,
   .wolf-float,
   .wolf-wag,
+  .wolf-wag-fast,
   .wolf-blink,
-  .wolf-load-hop {
+  .wolf-load-hop,
+  .wolf-ear-twitch,
+  .wolf-ear-twitch-r,
+  .wolf-tear-drop,
+  .wolf-zzz,
+  .wolf-zzz-2,
+  .wolf-sparkle,
+  .wolf-sparkle-2,
+  .wolf-shadow-pulse,
+  .wolf-sad-sway,
+  .wolf-smirk-tilt,
+  .wolf-study-nod,
+  .wolf-breathe-slow,
+  .wolf-lens-glint,
+  .wolf-alert-scan,
+  .wolf-link-dot {
     animation: none !important;
     transition: none !important;
     clip-path: none !important;
@@ -642,7 +658,7 @@
   }
 }
 
-/* Animaciones ligeras de Robetbot (lobo azul), 100% GPU */
+/* Animaciones ligeras de Robetbot (lobo azul), 100% GPU (solo transform/opacity) */
 @keyframes wolf-float-kf {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-2.5px); }
@@ -651,23 +667,141 @@
   0%, 100% { transform: rotate(0deg); }
   50% { transform: rotate(10deg); }
 }
+@keyframes wolf-wag-fast-kf {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(18deg); }
+}
 @keyframes wolf-blink-kf {
   0%, 92%, 100% { transform: scaleY(1); }
   95% { transform: scaleY(0.12); }
 }
 @keyframes wolf-load-hop-kf {
-  0%, 100% { transform: translateY(0) scale(1); }
-  45% { transform: translateY(-7px) scale(1.04, 0.96); }
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  18% { transform: translateY(1px) scale(1.06, 0.92); }
+  48% { transform: translateY(-9px) scale(0.95, 1.07); }
+  76% { transform: translateY(0) scale(1.04, 0.95); }
 }
+@keyframes wolf-shadow-pulse-kf {
+  0%, 100% { transform: scaleX(1); opacity: 0.34; }
+  48% { transform: scaleX(0.62); opacity: 0.14; }
+}
+@keyframes wolf-ear-twitch-kf {
+  0%, 78%, 100% { transform: rotate(0deg); }
+  82% { transform: rotate(-7deg); }
+  87% { transform: rotate(3deg); }
+  92% { transform: rotate(-3deg); }
+}
+@keyframes wolf-ear-twitch-r-kf {
+  0%, 80%, 100% { transform: rotate(0deg); }
+  85% { transform: rotate(7deg); }
+  90% { transform: rotate(-3deg); }
+  95% { transform: rotate(3deg); }
+}
+@keyframes wolf-tear-drop-kf {
+  0% { transform: translateY(0) scale(0.85); opacity: 0; }
+  18% { transform: translateY(1.5px) scale(1); opacity: 0.95; }
+  78% { transform: translateY(10px) scale(0.95); opacity: 0.85; }
+  100% { transform: translateY(14px) scale(0.65); opacity: 0; }
+}
+@keyframes wolf-zzz-kf {
+  0% { transform: translate(0, 2px) scale(0.75); opacity: 0; }
+  25% { opacity: 0.92; }
+  80% { opacity: 0.65; }
+  100% { transform: translate(5px, -11px) scale(1.1); opacity: 0; }
+}
+@keyframes wolf-sparkle-kf {
+  0%, 100% { transform: scale(0.65) rotate(0deg); opacity: 0.35; }
+  50% { transform: scale(1.18) rotate(24deg); opacity: 1; }
+}
+@keyframes wolf-sad-sway-kf {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(1.8px) rotate(-1.6deg); }
+  70% { transform: translateY(1.2px) rotate(1.4deg); }
+}
+@keyframes wolf-smirk-tilt-kf {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-1.5px) rotate(-2.4deg); }
+}
+@keyframes wolf-study-nod-kf {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  45% { transform: translateY(1.2px) rotate(1.6deg); }
+  72% { transform: translateY(-0.8px) rotate(-1deg); }
+}
+@keyframes wolf-breathe-slow-kf {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(1px) scale(1.025, 0.985); }
+}
+@keyframes wolf-lens-glint-kf {
+  0%, 62%, 100% { transform: translateX(-6px); opacity: 0; }
+  72% { opacity: 0.72; }
+  88% { transform: translateX(7px); opacity: 0; }
+}
+@keyframes wolf-alert-scan-kf {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(1.8px, -1.6px) rotate(-6deg); }
+}
+@keyframes wolf-link-dot-kf {
+  0%, 80%, 100% { transform: scale(0.75); opacity: 0.35; }
+  40% { transform: scale(1.25); opacity: 1; }
+}
+
 .wolf-float {
   animation: wolf-float-kf 3.2s ease-in-out infinite;
 }
 .wolf-wag {
   animation: wolf-wag-kf 1.8s ease-in-out infinite;
 }
+.wolf-wag-fast {
+  animation: wolf-wag-fast-kf 0.65s ease-in-out infinite;
+}
 .wolf-blink {
   animation: wolf-blink-kf 4.6s ease-in-out infinite;
 }
 .wolf-load-hop {
   animation: wolf-load-hop-kf 1.05s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+}
+.wolf-shadow-pulse {
+  animation: wolf-shadow-pulse-kf 1.05s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+}
+.wolf-ear-twitch {
+  animation: wolf-ear-twitch-kf 3.8s ease-in-out infinite;
+}
+.wolf-ear-twitch-r {
+  animation: wolf-ear-twitch-r-kf 4.2s ease-in-out infinite;
+}
+.wolf-tear-drop {
+  animation: wolf-tear-drop-kf 2.1s ease-in infinite;
+}
+.wolf-zzz {
+  animation: wolf-zzz-kf 2.6s ease-out infinite;
+}
+.wolf-zzz-2 {
+  animation: wolf-zzz-kf 2.6s ease-out 1.15s infinite;
+}
+.wolf-sparkle {
+  animation: wolf-sparkle-kf 1.9s ease-in-out infinite;
+}
+.wolf-sparkle-2 {
+  animation: wolf-sparkle-kf 2.2s ease-in-out 0.7s infinite;
+}
+.wolf-sad-sway {
+  animation: wolf-sad-sway-kf 3.4s ease-in-out infinite;
+}
+.wolf-smirk-tilt {
+  animation: wolf-smirk-tilt-kf 3s ease-in-out infinite;
+}
+.wolf-study-nod {
+  animation: wolf-study-nod-kf 3.6s ease-in-out infinite;
+}
+.wolf-breathe-slow {
+  animation: wolf-breathe-slow-kf 3.8s ease-in-out infinite;
+}
+.wolf-lens-glint {
+  animation: wolf-lens-glint-kf 3.9s ease-in-out infinite;
+}
+.wolf-alert-scan {
+  animation: wolf-alert-scan-kf 2.4s ease-in-out infinite;
+}
+.wolf-link-dot {
+  animation: wolf-link-dot-kf 1.2s ease-in-out infinite;
 }
