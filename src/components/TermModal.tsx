@@ -1,6 +1,7 @@
-import React, {useEffect} from 'react';
+import React, {useRef} from 'react';
 import {HelpCircle, X} from 'lucide-react';
 import type {PlainTerm} from '../lib/learning';
+import {useDialogA11y} from '../lib/useDialogA11y';
 
 interface TermModalProps {
   term: PlainTerm | null;
@@ -8,14 +9,8 @@ interface TermModalProps {
 }
 
 export const TermModal: React.FC<TermModalProps> = ({term, onClose}) => {
-  useEffect(() => {
-    if (!term) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [term, onClose]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogA11y(Boolean(term), dialogRef, onClose);
 
   if (!term) return null;
 
@@ -25,6 +20,7 @@ export const TermModal: React.FC<TermModalProps> = ({term, onClose}) => {
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="plain-term-title"

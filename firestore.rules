@@ -57,7 +57,11 @@ service cloud.firestore {
     match /usuarios/{uid}/elementos/{elementoId} {
       allow get: if isOwner(uid) && isValidId(uid) && isValidId(elementoId);
 
-      allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+      allow list: if isOwner(uid)
+        && isValidId(uid)
+        && existing().ownerUid == request.auth.uid
+        && request.query.limit != null
+        && request.query.limit <= 50;
 
       allow create: if isSignedIn()
         && isVerified()

@@ -1,12 +1,13 @@
 import {lazy, Suspense, useCallback, useEffect, useRef, useState} from 'react';
 import {ActiveMissionBanner} from './components/ActiveMissionBanner';
 import {AppHeader, type AppView} from './components/AppHeader';
-import {WolfOverlay} from './components/WolfOverlay';
+import {DesktopSidebar} from './components/DesktopSidebar';
 import {ErrorBoundary} from './components/ErrorBoundary';
 import {HomeView} from './components/HomeView';
 import {IOSInstallModal} from './components/IOSInstallModal';
 import {PWABanners} from './components/PWABanners';
 import {FloatingAgentLauncher} from './components/SleepingAgentBadge';
+import {BlueWolfLoader} from './components/BlueWolfAvatar';
 import {TermModal} from './components/TermModal';
 import {loadFullRepoPref, probeAgentStatus} from './lib/agentClient';
 import {
@@ -130,6 +131,12 @@ const DesktopTaskbar = lazy(() =>
 const DesktopWindowFrame = lazy(() =>
   import('./components/DesktopShell').then((m) => ({default: m.DesktopWindowFrame})),
 );
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette').then((m) => ({default: m.CommandPalette})),
+);
+const BlueWolfCompanion = lazy(() =>
+  import('./components/BlueWolfMascot').then((m) => ({default: m.BlueWolfCompanion})),
+);
 
 const DESKTOP_MODE_KEY = 'blue-codet:desktop-mode';
 
@@ -142,17 +149,7 @@ function loadDesktopMode(): boolean {
 }
 
 function ViewLoadingFallback() {
-  return (
-    <div
-      className="mx-auto flex min-h-[40vh] w-full max-w-6xl items-center justify-center px-4 py-12"
-      role="status"
-      aria-live="polite"
-    >
-      <p className="text-sm font-medium" style={{color: 'var(--text-secondary)'}}>
-        Cargando herramienta…
-      </p>
-    </div>
-  );
+  return <BlueWolfLoader label="Cargando herramienta…" />;
 }
 
 const MODE_B3_MODEL: Record<AppView, string> = {
@@ -216,6 +213,20 @@ export default function App() {
     };
   }, [activeView]);
 
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onShortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, []);
+
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') root.classList.add('dark');
@@ -223,7 +234,7 @@ export default function App() {
 
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
-      themeMeta.setAttribute('content', theme === 'dark' ? '#0B1626' : '#1E5FC9');
+      themeMeta.setAttribute('content', theme === 'dark' ? '#060D1A' : '#2563EB');
     }
     saveTheme(theme);
   }, [theme]);
@@ -732,21 +743,12 @@ export default function App() {
   return (
     <ErrorBoundary>
     <div className="relative flex min-h-dvh flex-col">
-      {/* Fondo estático de pantalla completa con la imagen del Cosmos intacta */}
+      {/* Fondo liso sin imagen detrás */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-        style={{
-          backgroundColor: '#060D1B',
-          backgroundImage: "url('/assets/aistudio/1798164243198_8658d6c6.jpg')",
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundRepeat: 'no-repeat',
-        }}
-      >
-        <div className="cosmos-bg-scrim" />
-        <WolfOverlay visible={comfort.wolfOverlayEnabled} />
-      </div>
+        className="pointer-events-none fixed inset-0 z-0"
+        style={{backgroundColor: 'var(--bg-canvas)'}}
+      />
 
       <a
         href="#contenido-principal"
@@ -777,17 +779,27 @@ export default function App() {
           onInstallClick={handleInstallClick}
           desktopMode={desktopMode}
           onToggleDesktopMode={handleToggleDesktopMode}
+          onOpenCommandPalette={() => setPaletteOpen(true)}
         />
       </div>
 
-      <main
-        id="contenido-principal"
-        ref={mainRef}
-        tabIndex={-1}
-        data-mode={activeView}
-        data-b3={MODE_B3_MODEL[activeView]}
-        className={`mode-stage relative z-10 flex flex-1 flex-col outline-none${desktopMode ? ' pb-16' : ''}`}
-      >
+      <div className="flex min-w-0 flex-1">
+        {!desktopMode && (
+          <DesktopSidebar
+            activeView={activeView}
+            onNavigate={handleNavigate}
+            onOpenCommandPalette={() => setPaletteOpen(true)}
+          />
+        )}
+
+        <main
+          id="contenido-principal"
+          ref={mainRef}
+          tabIndex={-1}
+          data-mode={activeView}
+          data-b3={MODE_B3_MODEL[activeView]}
+          className={`mode-stage relative z-10 flex min-w-0 flex-1 flex-col outline-none${desktopMode ? ' pb-[calc(4rem+env(safe-area-inset-bottom,0px))]' : ''}`}
+        >
         {activeMission && activeView === activeMission.targetView && (
           <ActiveMissionBanner
             mission={activeMission}
@@ -930,6 +942,8 @@ export default function App() {
               theme={theme}
               onToggleTheme={handleToggleTheme}
               onExportBackup={handleExportBackup}
+              externalToken={adminToken}
+              onAdminTokenChange={setAdminToken}
             />
           )}
                 </>
@@ -950,10 +964,28 @@ export default function App() {
             })()}
           </Suspense>
         )}
-      </main>
+        </main>
+      </div>
 
       <TermModal term={activeTerm} onClose={() => setActiveTerm(null)} />
       <IOSInstallModal open={showIOSModal} onClose={() => setShowIOSModal(false)} />
+      {paletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            onNavigate={handleNavigate}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            desktopMode={desktopMode}
+            onToggleDesktopMode={handleToggleDesktopMode}
+            onToggleComfortBar={handleToggleComfortBar}
+            musicEnabled={comfort.musicEnabled}
+            onToggleMusic={handleToggleMusic}
+            onExportBackup={handleExportBackup}
+          />
+        </Suspense>
+      )}
 
       <PWABanners
         isOnline={isOnline}
@@ -988,10 +1020,24 @@ export default function App() {
         />
       )}
 
+      <Suspense fallback={null}>
+        <BlueWolfCompanion
+          activeView={activeView}
+          agentAwake={agentAwake}
+          desktopMode={desktopMode}
+          adminActive={Boolean(adminToken)}
+          onAdminToken={(nextToken) => {
+            setAdminToken(nextToken);
+            setAgentAwake(true);
+          }}
+          onOpenAdminPanel={() => handleNavigate('settings')}
+        />
+      </Suspense>
+
       {storageWarning && (
         <div
           role="alert"
-          className={`fixed right-4 left-4 z-50 mx-auto flex max-w-lg flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-lg${desktopMode ? ' bottom-20' : ' bottom-4'}`}
+          className={`fixed right-4 left-4 z-50 mx-auto flex max-w-lg flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-lg${desktopMode ? ' bottom-[calc(5rem+env(safe-area-inset-bottom,0px))]' : ' bottom-[calc(1rem+env(safe-area-inset-bottom,0px))]'}`}
           style={{
             backgroundColor:
               storageWarning.kind === 'full' ? 'var(--danger-bg)' : 'var(--warning-bg)',

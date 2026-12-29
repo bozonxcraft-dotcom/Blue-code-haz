@@ -6,7 +6,7 @@
     if (isDark) {
       document.documentElement.classList.add('dark');
       var meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', '#0B1626');
+      if (meta) meta.setAttribute('content', '#060D1A');
     }
 
     var comfortRaw = localStorage.getItem('bluecodet:comfort');

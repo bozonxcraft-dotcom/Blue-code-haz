@@ -37,6 +37,9 @@ const AgentKnowledgeLibraryPanel = lazy(() =>
 const CloudSyncPanel = lazy(() =>
   import('./CloudSyncPanel').then((m) => ({default: m.CloudSyncPanel})),
 );
+const MascotSettingsPanel = lazy(() =>
+  import('./MascotSettingsPanel').then((m) => ({default: m.MascotSettingsPanel})),
+);
 import {
   agentClearMemories,
   agentCreateMemory,
@@ -76,6 +79,8 @@ interface SettingsAdminViewProps {
   theme?: ThemeMode;
   onToggleTheme?: () => void;
   onExportBackup?: () => void;
+  externalToken?: string | null;
+  onAdminTokenChange?: (token: string | null) => void;
 }
 
 type AdminTab =
@@ -89,7 +94,8 @@ type AdminTab =
   | 'memoria'
   | 'predicciones'
   | 'permisos'
-  | 'celular';
+  | 'celular'
+  | 'mascota';
 
 interface ChatItem {
   id: string;
@@ -114,15 +120,19 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
   theme,
   onToggleTheme,
   onExportBackup,
+  externalToken = null,
+  onAdminTokenChange,
 }) => {
-  const [fullRepoMode, setFullRepoMode] = useState<boolean>(() => loadFullRepoPref());
+  const [fullRepoMode, setFullRepoMode] = useState<boolean>(
+    () => Boolean(externalToken) || loadFullRepoPref(),
+  );
   const [status, setStatus] = useState<AgentStatus>({available: false});
   const [checking, setChecking] = useState<boolean>(false);
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(externalToken);
   const [passwordInput, setPasswordInput] = useState<string>('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminTab>('chat');
-  const [offlineTab, setOfflineTab] = useState<'resumen' | 'bucle' | 'habilidades' | 'biblioteca' | 'practica' | 'nube'>('resumen');
+  const [offlineTab, setOfflineTab] = useState<'resumen' | 'mascota' | 'bucle' | 'habilidades' | 'biblioteca' | 'practica' | 'nube'>('resumen');
   const [notice, setNotice] = useState<{type: 'ok' | 'error'; text: string} | null>(null);
 
   // Chat
@@ -185,15 +195,24 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
     [],
   );
 
+  useEffect(() => {
+    if (externalToken && externalToken !== token) {
+      saveFullRepoPref(true);
+      setFullRepoMode(true);
+      setToken(externalToken);
+    }
+  }, [externalToken, token]);
+
   // Solo consulta el servidor local si el usuario activó "Repositorio completo"
   useEffect(() => {
     if (!fullRepoMode) {
       setStatus({available: false});
       setToken(null);
+      onAdminTokenChange?.(null);
       return;
     }
     void refreshStatus(token);
-  }, [fullRepoMode, refreshStatus, token]);
+  }, [fullRepoMode, refreshStatus, token, onAdminTokenChange]);
 
   const loadProtectedData = useCallback(async (activeToken: string) => {
     try {
@@ -224,6 +243,7 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
     setAuthError(null);
     if (!next) {
       setToken(null);
+      onAdminTokenChange?.(null);
       setStatus({available: false});
     }
   };
@@ -236,6 +256,7 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
         ? await agentLogin(passwordInput)
         : await agentSetupPassword(passwordInput);
       setToken(nextToken);
+      onAdminTokenChange?.(nextToken);
       setPasswordInput('');
       await refreshStatus(nextToken);
     } catch (err) {
@@ -246,6 +267,7 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
   const handleLogout = async () => {
     if (token) await agentLogout(token);
     setToken(null);
+    onAdminTokenChange?.(null);
     setChatItems([]);
   };
 
@@ -493,11 +515,12 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
             {(
               [
                 {id: 'resumen', label: '1. Panel', Icon: Power},
-                {id: 'bucle', label: '2. Bucle / Tools', Icon: Activity},
-                {id: 'habilidades', label: '3. Habilidades', Icon: Sparkles},
-                {id: 'biblioteca', label: '4. Biblioteca', Icon: BookOpen},
-                {id: 'practica', label: '5. Práctica', Icon: FlaskConical},
-                {id: 'nube', label: '6. Nube', Icon: Cloud},
+                {id: 'mascota', label: '2. Mascota', Icon: Bot},
+                {id: 'bucle', label: '3. Bucle / Tools', Icon: Activity},
+                {id: 'habilidades', label: '4. Habilidades', Icon: Sparkles},
+                {id: 'biblioteca', label: '5. Biblioteca', Icon: BookOpen},
+                {id: 'practica', label: '6. Práctica', Icon: FlaskConical},
+                {id: 'nube', label: '7. Nube', Icon: Cloud},
               ] as const
             ).map(({id, label, Icon}) => {
               const active = offlineTab === id;
@@ -602,6 +625,17 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
               </div>
             )}
 
+            {offlineTab === 'mascota' && (
+              <Suspense
+                fallback={
+                  <div className="calm-surface rounded-2xl p-6 text-center text-sm" style={{color: 'var(--text-secondary)'}}>
+                    Cargando configuración de mascota…
+                  </div>
+                }
+              >
+                <MascotSettingsPanel agentAwake={Boolean(status.available)} adminActive={Boolean(token)} />
+              </Suspense>
+            )}
             {offlineTab === 'bucle' && <AgentLoopPreviewPanel connected={false} />}
             {offlineTab === 'habilidades' && <AgentSkillsPanel connected={false} />}
             {offlineTab === 'biblioteca' && (
@@ -775,6 +809,7 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
                 {id: 'predicciones', label: 'Predicciones', Icon: Brain},
                 {id: 'permisos', label: 'Permisos', Icon: Shield},
                 {id: 'celular', label: 'Celular', Icon: Smartphone},
+                {id: 'mascota', label: 'Mascota', Icon: Sparkles},
               ] as const
             ).map(({id, label, Icon}) => (
               <button
@@ -795,6 +830,18 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
           </nav>
 
           <div key={tab} className="b3-panel-in">
+
+          {tab === 'mascota' && (
+            <Suspense
+              fallback={
+                <div className="calm-surface rounded-2xl p-6 text-center text-sm" style={{color: 'var(--text-secondary)'}}>
+                  Cargando configuración de mascota…
+                </div>
+              }
+            >
+              <MascotSettingsPanel agentAwake={Boolean(status.available)} adminActive={Boolean(token)} />
+            </Suspense>
+          )}
 
           {tab === 'bucle' && (
             <AgentLoopPreviewPanel

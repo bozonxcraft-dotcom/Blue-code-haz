@@ -165,7 +165,14 @@ export async function signOutFirebase(): Promise<void> {
   await signOut(auth);
 }
 
+function assertValidUid(uid: string): void {
+  if (!ID_REGEX.test(uid)) {
+    throw new Error('Identificador de usuario inválido.');
+  }
+}
+
 function userElementsPath(uid: string): string {
+  assertValidUid(uid);
   return `usuarios/${uid}/elementos`;
 }
 
@@ -210,8 +217,9 @@ export async function createUserElement(
   },
 ): Promise<string> {
   const {db} = getFirebaseServices();
+  const basePath = userElementsPath(uid);
   const id = sanitizeId(input.id ?? `el-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
-  const path = `${userElementsPath(uid)}/${id}`;
+  const path = `${basePath}/${id}`;
   const payload = {
     ownerUid: uid,
     tipo: input.tipo,
@@ -222,7 +230,7 @@ export async function createUserElement(
     updatedAt: serverTimestamp(),
   };
   try {
-    await setDoc(doc(db, userElementsPath(uid), id), payload);
+    await setDoc(doc(db, basePath, id), payload);
     return id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
@@ -235,10 +243,11 @@ export async function updateUserElement(
   patch: {tipo: CloudElementType; titulo: string; contenido: string; categoria: string},
 ): Promise<void> {
   const {db} = getFirebaseServices();
+  const basePath = userElementsPath(uid);
   const safeId = sanitizeId(id);
-  const path = `${userElementsPath(uid)}/${safeId}`;
+  const path = `${basePath}/${safeId}`;
   try {
-    await updateDoc(doc(db, userElementsPath(uid), safeId), {
+    await updateDoc(doc(db, basePath, safeId), {
       tipo: patch.tipo,
       titulo: clampText(patch.titulo, MAX_TITULO, 'Sin título'),
       contenido: clampText(patch.contenido, MAX_CONTENIDO, '-'),
@@ -252,10 +261,11 @@ export async function updateUserElement(
 
 export async function deleteUserElement(uid: string, id: string): Promise<void> {
   const {db} = getFirebaseServices();
+  const basePath = userElementsPath(uid);
   const safeId = sanitizeId(id);
-  const path = `${userElementsPath(uid)}/${safeId}`;
+  const path = `${basePath}/${safeId}`;
   try {
-    await deleteDoc(doc(db, userElementsPath(uid), safeId));
+    await deleteDoc(doc(db, basePath, safeId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

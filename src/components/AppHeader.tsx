@@ -6,6 +6,7 @@ import {
   Monitor,
   Moon,
   Music,
+  Search,
   Settings,
   SlidersHorizontal,
   Sun,
@@ -62,6 +63,7 @@ interface AppHeaderProps {
   onInstallClick: () => void;
   desktopMode?: boolean;
   onToggleDesktopMode?: () => void;
+  onOpenCommandPalette?: () => void;
 }
 
 export interface MenuGroupItem {
@@ -164,6 +166,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onInstallClick,
   desktopMode = false,
   onToggleDesktopMode,
+  onOpenCommandPalette,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<MenuGroup['id'] | null>(null);
@@ -225,9 +228,9 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-30 border-b backdrop-blur-md"
+      className="sticky top-0 z-30 border-b"
       style={{
-        backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 94%, transparent)',
+        backgroundColor: 'var(--bg-canvas)',
         borderColor: 'var(--border-hairline)',
       }}
     >
@@ -283,7 +286,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
         <nav
           aria-label="Herramientas"
-          className="hidden items-center md:flex md:gap-4 lg:gap-6"
+          className={`hidden items-center md:flex md:gap-4 ${desktopMode ? 'lg:gap-6' : 'lg:hidden'}`}
         >
           <button
             type="button"
@@ -371,6 +374,22 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              aria-label="Buscar herramienta o acción rápida (Ctrl+K)"
+              title="Buscar rápido (Ctrl+K)"
+              className="hidden min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border transition-colors sm:flex"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </button>
+          )}
           {showInstallButton && (
             <button
               type="button"
@@ -393,7 +412,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 : 'Activar música ambiental relajante'
             }
             title={comfort.musicEnabled ? 'Música ambiental activa (clic para apagar)' : 'Música ambiental sin internet'}
-            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-sm font-medium whitespace-nowrap transition-colors"
+            className="hidden min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-sm font-medium whitespace-nowrap transition-colors sm:flex"
             style={{
               backgroundColor: comfort.musicEnabled ? 'var(--accent-soft)' : 'var(--bg-surface)',
               borderColor: comfort.musicEnabled ? 'var(--accent)' : 'var(--border-hairline)',
@@ -781,6 +800,25 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           >
             Inicio
           </button>
+
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenCommandPalette();
+              }}
+              className="mb-2 flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border px-4 text-left text-sm font-semibold transition-colors"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--accent-text)',
+              }}
+            >
+              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Buscar herramienta o acción</span>
+            </button>
+          )}
 
           <div className="space-y-1.5">
             {MENU_GROUPS.map((group) => {

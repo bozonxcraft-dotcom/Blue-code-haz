@@ -44,63 +44,67 @@
 
 :root {
   color-scheme: light;
-  --bg-canvas: #F4F8FC;
+  --bg-canvas: #F3F7FC;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #EAF2FA;
-  --bg-code: #F0F6FC;
-  --border-hairline: #D5E2F1;
-  --border-strong: #B8CEE6;
-  --text-primary: #0F223D;
-  --text-secondary: #435D7E;
-  --text-muted: #587294;
-  --accent: #1E5FC9;
-  --accent-hover: #174BA1;
-  --accent-soft: #E5EFFC;
-  --accent-text: #184FA8;
+  --bg-subtle: #E9F0F9;
+  --bg-code: #EDF3FA;
+  --border-hairline: #D4E0EF;
+  --border-strong: #B5C8E2;
+  --text-primary: #0D1F38;
+  --text-secondary: #3E5879;
+  --text-muted: #567091;
+  --accent: #2563EB;
+  --accent-hover: #1D4ED8;
+  --accent-soft: #E5EEFE;
+  --accent-text: #1D4ED8;
   --success-bg: #E6F5F0;
   --success-text: #11624C;
   --warning-bg: #FEF5E0;
   --warning-text: #855208;
   --danger-bg: #FEECEB;
   --danger-text: #A82016;
+  --radius-card: 16px;
+  --radius-btn: 12px;
+  --radius-sm: 10px;
+  --space-card: 1.25rem;
   --tok-comment: #6680A1;
   --tok-string: #0F766E;
-  --tok-keyword: #184FA8;
+  --tok-keyword: #1D4ED8;
   --tok-number: #A16207;
   --tok-tag: #0369A1;
   --tok-attr: #4338CA;
-  --tok-heading: #1E5FC9;
+  --tok-heading: #2563EB;
   --tok-punct: #64748B;
 }
 
 .dark {
   color-scheme: dark;
-  --bg-canvas: #0B1626;
-  --bg-surface: #112036;
-  --bg-subtle: #162A46;
-  --bg-code: #0D1B2E;
-  --border-hairline: #213757;
-  --border-strong: #2E4B73;
-  --text-primary: #ECF3FC;
-  --text-secondary: #A6BEDA;
-  --text-muted: #8FAAC9;
-  --accent: #2C72E2;
-  --accent-hover: #3B81F0;
-  --accent-soft: #173054;
-  --accent-text: #85B6FF;
-  --success-bg: #11332C;
-  --success-text: #7BE0BF;
-  --warning-bg: #3B2E12;
+  --bg-canvas: #060D1A;
+  --bg-surface: #0C1628;
+  --bg-subtle: #112038;
+  --bg-code: #081222;
+  --border-hairline: rgba(148, 184, 232, 0.14);
+  --border-strong: rgba(148, 184, 232, 0.28);
+  --text-primary: #F0F5FC;
+  --text-secondary: #A9BDD8;
+  --text-muted: #86A0C2;
+  --accent: #2563EB;
+  --accent-hover: #1D4ED8;
+  --accent-soft: rgba(37, 99, 235, 0.18);
+  --accent-text: #7CB3FF;
+  --success-bg: #0E2B25;
+  --success-text: #6EE7B7;
+  --warning-bg: #33270F;
   --warning-text: #FCD379;
-  --danger-bg: #3D1A1C;
-  --danger-text: #FF9C96;
+  --danger-bg: #351618;
+  --danger-text: #FFA09A;
   --tok-comment: #7E9ABA;
   --tok-string: #5EEAD4;
   --tok-keyword: #93C5FD;
   --tok-number: #FCD34D;
   --tok-tag: #7DD3FC;
   --tok-attr: #C4B5FD;
-  --tok-heading: #85B6FF;
+  --tok-heading: #7CB3FF;
   --tok-punct: #94A3B8;
 }
 
@@ -111,11 +115,14 @@
     color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: 5rem;
   }
 
   body {
     margin: 0;
     min-height: 100dvh;
+    overflow-x: clip;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     padding-bottom: env(safe-area-inset-bottom);
@@ -129,7 +136,13 @@
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+    scroll-margin-top: 5rem;
+    scroll-margin-bottom: 5rem;
   }
+}
+
+.dark :focus-visible {
+  outline-color: var(--accent-text);
 }
 
 .dark body {
@@ -146,17 +159,35 @@
   border: 1px solid var(--border-hairline);
 }
 
+.btn-primary {
+  background-color: var(--accent);
+  color: #FFFFFF;
+  border: 1px solid transparent;
+  border-radius: var(--radius-btn);
+  transition: background-color 150ms ease, transform 120ms ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
 .calm-button-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
   transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
     border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
     background-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .calm-button-card:hover {
-  border-color: var(--accent);
-  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  background-color: var(--bg-subtle);
+  transform: translateY(-1px);
 }
 
 .calm-button-card:active {
@@ -299,104 +330,52 @@
   }
 }
 
-/* Fondo cósmico selectivo y fusión de íconos (imagen local del usuario) */
+/* Superficies azules lisas sin imágenes de fondo */
 .cosmic-hero-bg {
-  position: absolute;
-  inset: -6% -4% auto -4%;
-  height: min(72vh, 640px);
-  background-image: url('/assets/aistudio/1798164243198_8658d6c6.jpg');
-  background-size: cover;
-  background-position: 50% 42%;
-  opacity: 0.22;
-  filter: saturate(0.9) brightness(1.06);
-  -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 24%, #000 0%, rgba(0, 0, 0, 0.72) 48%, transparent 100%);
-  mask-image: radial-gradient(ellipse 88% 82% at 50% 24%, #000 0%, rgba(0, 0, 0, 0.72) 48%, transparent 100%);
-  pointer-events: none;
+  display: none;
 }
 
-.dark .cosmic-hero-bg {
-  opacity: 0.44;
-  filter: saturate(1.08) brightness(0.94);
-  -webkit-mask-image: radial-gradient(ellipse 90% 85% at 50% 26%, #000 0%, rgba(0, 0, 0, 0.78) 52%, transparent 100%);
-  mask-image: radial-gradient(ellipse 90% 85% at 50% 26%, #000 0%, rgba(0, 0, 0, 0.78) 52%, transparent 100%);
-}
-
-/* Fusión entre el ícono y la imagen galáctica */
 .cosmic-icon-tile {
   position: relative;
   overflow: hidden;
   color: #FFFFFF;
-  background-color: #102544;
-  background-image:
-    linear-gradient(135deg, rgba(30, 95, 201, 0.54) 0%, rgba(15, 34, 61, 0.62) 100%),
-    url('/assets/aistudio/1798164243198_8658d6c6.jpg');
-  background-size: 100% 100%, 190% auto;
-  background-position: center, var(--cosmic-pos, 50% 42%);
-  background-repeat: no-repeat;
-  border: 1px solid rgba(198, 222, 255, 0.34);
-  box-shadow: 0 6px 16px rgba(15, 34, 61, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-size 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease;
 }
 
 .dark .cosmic-icon-tile {
-  background-image:
-    linear-gradient(135deg, rgba(44, 114, 226, 0.44) 0%, rgba(11, 22, 38, 0.58) 100%),
-    url('/assets/aistudio/1798164243198_8658d6c6.jpg');
-  border-color: rgba(133, 182, 255, 0.36);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  background-color: var(--bg-subtle);
+  border-color: var(--border-hairline);
 }
 
 .cosmic-icon-tile > svg {
   position: relative;
   z-index: 1;
-  filter: drop-shadow(0 1px 2px rgba(8, 16, 32, 0.55));
 }
 
 .group:hover .cosmic-icon-tile,
 .cosmic-icon-tile:hover {
-  transform: scale(1.04);
-  background-size: 100% 100%, 215% auto;
-  box-shadow: 0 8px 20px rgba(30, 95, 201, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transform: scale(1.03);
+  border-color: var(--border-strong);
 }
 
-/* Marco cósmico para los 10 nuevos íconos 3D personalizados */
 .cosmic-icon-frame {
   position: relative;
-  background-color: #0b1626;
-  background-image:
-    linear-gradient(135deg, rgba(56, 189, 248, 0.28) 0%, rgba(129, 140, 248, 0.24) 48%, rgba(15, 23, 42, 0.55) 100%),
-    url('/assets/aistudio/1798164243198_8658d6c6.jpg');
-  background-size: 100% 100%, 240% auto;
-  background-position: center, var(--cosmic-pos, 50% 42%);
-  background-repeat: no-repeat;
-  border: 1px solid rgba(198, 222, 255, 0.42);
-  box-shadow:
-    0 8px 20px rgba(10, 22, 48, 0.28),
-    0 0 0 1px rgba(125, 211, 252, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.34);
-  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-size 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  transition: transform 180ms ease, border-color 180ms ease;
 }
 
 .dark .cosmic-icon-frame {
-  border-color: rgba(147, 197, 253, 0.44);
-  box-shadow:
-    0 10px 26px rgba(0, 0, 0, 0.5),
-    0 0 16px rgba(59, 130, 246, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  background-color: var(--bg-subtle);
+  border-color: var(--border-hairline);
 }
 
 .group:hover .cosmic-icon-frame,
 .cosmic-icon-frame:hover {
-  transform: scale(1.05);
-  background-size: 100% 100%, 275% auto;
-  box-shadow:
-    0 12px 28px rgba(30, 95, 201, 0.36),
-    0 0 20px rgba(96, 165, 250, 0.32),
-    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  transform: scale(1.03);
+  border-color: var(--accent);
 }
 
 .cosmic-brand-mark {
@@ -407,52 +386,16 @@
   width: 30px;
   height: 30px;
   flex-shrink: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   overflow: hidden;
-  background-color: #102544;
-  background-image:
-    linear-gradient(135deg, rgba(30, 95, 201, 0.58) 0%, rgba(15, 34, 61, 0.58) 100%),
-    url('/assets/aistudio/1798164243198_8658d6c6.jpg');
-  background-size: 100% 100%, 220% auto;
-  background-position: center, 52% 42%;
-  border: 1px solid rgba(198, 222, 255, 0.36);
-  box-shadow: 0 2px 8px rgba(15, 34, 61, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  background-color: var(--accent);
+  border: 1px solid rgba(191, 219, 254, 0.28);
 }
 
-/* Destello cósmico sutil en las 4 tarjetas principales de Inicio */
 .cosmic-card-wash {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-}
-
-.cosmic-card-wash::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-image: url('/assets/aistudio/1798164243198_8658d6c6.jpg');
-  background-size: cover;
-  background-position: var(--cosmic-pos, 72% 40%);
-  opacity: 0.11;
-  -webkit-mask-image: linear-gradient(125deg, transparent 30%, rgba(0, 0, 0, 0.48) 64%, #000 100%);
-  mask-image: linear-gradient(125deg, transparent 30%, rgba(0, 0, 0, 0.48) 64%, #000 100%);
-  transition: opacity 220ms ease;
-}
-
-.dark .cosmic-card-wash::before {
-  opacity: 0.22;
-  -webkit-mask-image: linear-gradient(125deg, transparent 22%, rgba(0, 0, 0, 0.6) 60%, #000 100%);
-  mask-image: linear-gradient(125deg, transparent 22%, rgba(0, 0, 0, 0.6) 60%, #000 100%);
-}
-
-.cosmic-card-wash:hover::before {
-  opacity: 0.18;
-}
-
-.dark .cosmic-card-wash:hover::before {
-  opacity: 0.3;
 }
 
 .cosmic-card-wash > * {
@@ -460,33 +403,12 @@
   z-index: 1;
 }
 
-/* Banner de encabezado con galaxia sutil para vistas principales */
 .cosmic-header-banner {
   position: relative;
   overflow: hidden;
   isolation: isolate;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
-}
-
-.cosmic-header-banner::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-image: url('/assets/aistudio/1798164243198_8658d6c6.jpg');
-  background-size: cover;
-  background-position: var(--cosmic-pos, 68% 42%);
-  opacity: 0.14;
-  -webkit-mask-image: linear-gradient(95deg, transparent 8%, rgba(0, 0, 0, 0.45) 54%, #000 100%);
-  mask-image: linear-gradient(95deg, transparent 8%, rgba(0, 0, 0, 0.45) 54%, #000 100%);
-}
-
-.dark .cosmic-header-banner::before {
-  opacity: 0.26;
-  -webkit-mask-image: linear-gradient(95deg, transparent 4%, rgba(0, 0, 0, 0.6) 50%, #000 100%);
-  mask-image: linear-gradient(95deg, transparent 4%, rgba(0, 0, 0, 0.6) 50%, #000 100%);
 }
 
 .cosmic-header-banner > * {
@@ -496,55 +418,34 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cosmic-icon-tile,
-  .cosmic-card-wash::before {
+  .cosmic-icon-frame,
+  .btn-primary {
     transition: none !important;
   }
 
   .group:hover .cosmic-icon-tile,
-  .cosmic-icon-tile:hover {
+  .cosmic-icon-tile:hover,
+  .group:hover .cosmic-icon-frame,
+  .cosmic-icon-frame:hover {
     transform: none !important;
   }
 }
 
-/* Texto de alto contraste cuando se muestra directo sobre el fondo estático del Cosmos */
 .cosmos-text-primary {
-  color: #f8fafc;
-  text-shadow: 0 2px 16px rgba(4, 10, 26, 0.78);
+  color: var(--text-primary);
 }
 
 .cosmos-text-secondary {
-  color: #e2e8f0;
-  text-shadow: 0 1px 12px rgba(4, 10, 26, 0.8);
+  color: var(--text-secondary);
 }
 
-/* Suaviza el fondo galáctico detrás del contenido sin perder la estética cósmica */
 .cosmos-bg-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(6, 13, 27, 0.48) 0%,
-    rgba(8, 17, 34, 0.62) 55%,
-    rgba(6, 13, 27, 0.72) 100%
-  );
-  backdrop-filter: blur(2px) saturate(0.85);
-  -webkit-backdrop-filter: blur(2px) saturate(0.85);
-  pointer-events: none;
-}
-
-.dark .cosmos-bg-scrim {
-  background: linear-gradient(
-    180deg,
-    rgba(6, 13, 27, 0.56) 0%,
-    rgba(6, 13, 27, 0.70) 55%,
-    rgba(5, 10, 22, 0.78) 100%
-  );
+  display: none;
 }
 
 /* =========================================================================
-   Identidad visual única por modo (estilo consola Bolsa + Bloque 3 v7.5)
-   Paletas en modo claro y oscuro con contraste WCAG AA, radios consistentes
-   y animaciones solo de transform / opacity / clip-path.
+   Sistema visual unificado Blue Codet (limpio, liso y en azul)
+   Todas las vistas comparten fondo liso, bordes finos y un solo azul vivo.
    ========================================================================= */
 
 .mode-stage {
@@ -552,451 +453,19 @@
 }
 
 .mode-stage[data-mode]:not([data-mode='home']) {
-  background-color: var(--mode-veil, transparent);
-  background-image:
-    radial-gradient(ellipse 920px 420px at 8% -6%, var(--mode-glow-1, transparent), transparent 64%),
-    radial-gradient(ellipse 760px 360px at 94% 2%, var(--mode-glow-2, transparent), transparent 62%);
-  border-top: 2px solid var(--accent);
-}
-
-.mode-stage[data-mode]:not([data-mode='home']) .cosmic-header-banner::before {
-  opacity: 0.08;
-}
-
-.dark .mode-stage[data-mode]:not([data-mode='home']) .cosmic-header-banner::before {
-  opacity: 0.14;
+  background-color: var(--bg-canvas);
+  border-top: 1px solid var(--border-hairline);
 }
 
 .mode-stage[data-mode]:not([data-mode='home']) .cosmic-header-banner {
-  border-color: var(--border-strong);
-  background-image: radial-gradient(
-    ellipse 520px 220px at 96% 0%,
-    var(--mode-glow-1, transparent),
-    transparent 70%
-  );
+  border-color: var(--border-hairline);
 }
 
 .mode-stage[data-mode]:not([data-mode='home']) .calm-surface {
   border-color: var(--border-hairline);
 }
 
-/* Bolsa de Valores — consola esmeralda (referencia del usuario) */
-[data-mode='bolsa'] {
-  --bg-canvas: #eef7f2;
-  --bg-surface: #ffffff;
-  --bg-subtle: #e0f2e8;
-  --border-hairline: #b9deca;
-  --border-strong: #7ec7a0;
-  --text-primary: #0b2317;
-  --text-secondary: #2c5240;
-  --text-muted: #456e59;
-  --accent: #16a34a;
-  --accent-hover: #15803d;
-  --accent-soft: #dcfce7;
-  --accent-text: #166534;
-  --mode-veil: rgba(238, 247, 242, 0.88);
-  --mode-glow-1: rgba(34, 197, 94, 0.14);
-  --mode-glow-2: rgba(16, 185, 129, 0.10);
-}
-.dark [data-mode='bolsa'] {
-  --bg-canvas: #070d0a;
-  --bg-surface: #101b16;
-  --bg-subtle: #15241d;
-  --border-hairline: #1e3129;
-  --border-strong: #2b473b;
-  --text-primary: #e8f4ee;
-  --text-secondary: #9cb8aa;
-  --text-muted: #7f9e90;
-  --accent: #22c55e;
-  --accent-hover: #16a34a;
-  --accent-soft: rgba(34, 197, 94, 0.14);
-  --accent-text: #86efac;
-  --mode-veil: rgba(7, 13, 10, 0.90);
-  --mode-glow-1: rgba(34, 197, 94, 0.14);
-  --mode-glow-2: rgba(16, 185, 129, 0.09);
-}
-
-/* Doctor de Seguridad — obsidiana cian / acero táctico */
-[data-mode='doctor'] {
-  --bg-canvas: #eef7f9;
-  --bg-surface: #ffffff;
-  --bg-subtle: #e0f0f5;
-  --bg-code: #e8f4f8;
-  --border-hairline: #bad8e3;
-  --border-strong: #7cb9cc;
-  --text-primary: #0a2028;
-  --text-secondary: #2b4f5c;
-  --text-muted: #456b79;
-  --accent: #0891b2;
-  --accent-hover: #0e7490;
-  --accent-soft: #cffafe;
-  --accent-text: #155e75;
-  --mode-veil: rgba(238, 247, 249, 0.88);
-  --mode-glow-1: rgba(6, 182, 212, 0.14);
-  --mode-glow-2: rgba(14, 116, 144, 0.09);
-}
-.dark [data-mode='doctor'] {
-  --bg-canvas: #061116;
-  --bg-surface: #0d1d24;
-  --bg-subtle: #122832;
-  --bg-code: #08151c;
-  --border-hairline: #1b3642;
-  --border-strong: #274f61;
-  --text-primary: #e6f6fa;
-  --text-secondary: #98bcc8;
-  --text-muted: #7aa3b0;
-  --accent: #06b6d4;
-  --accent-hover: #0891b2;
-  --accent-soft: rgba(6, 182, 212, 0.15);
-  --accent-text: #67e8f9;
-  --mode-veil: rgba(6, 17, 22, 0.91);
-  --mode-glow-1: rgba(6, 182, 212, 0.14);
-  --mode-glow-2: rgba(34, 211, 238, 0.08);
-}
-
-/* Doctor Legal — grafito y oro viejo editorial */
-[data-mode='legal'] {
-  --bg-canvas: #f7f4ec;
-  --bg-surface: #ffffff;
-  --bg-subtle: #efe9da;
-  --bg-code: #f4efe3;
-  --border-hairline: #ddd2b8;
-  --border-strong: #c5b184;
-  --text-primary: #211c11;
-  --text-secondary: #53482f;
-  --text-muted: #6c6045;
-  --accent: #a16207;
-  --accent-hover: #854d0e;
-  --accent-soft: #fef3c7;
-  --accent-text: #78350f;
-  --mode-veil: rgba(247, 244, 236, 0.90);
-  --mode-glow-1: rgba(212, 162, 76, 0.16);
-  --mode-glow-2: rgba(161, 98, 7, 0.08);
-}
-.dark [data-mode='legal'] {
-  --bg-canvas: #12100b;
-  --bg-surface: #1c1811;
-  --bg-subtle: #252016;
-  --bg-code: #15120c;
-  --border-hairline: #342c1d;
-  --border-strong: #4d4029;
-  --text-primary: #f6f1e5;
-  --text-secondary: #c7baa0;
-  --text-muted: #a6997e;
-  --accent: #d4a24c;
-  --accent-hover: #eab308;
-  --accent-soft: rgba(212, 162, 76, 0.15);
-  --accent-text: #fcd379;
-  --mode-veil: rgba(18, 16, 11, 0.91);
-  --mode-glow-1: rgba(212, 162, 76, 0.13);
-  --mode-glow-2: rgba(245, 158, 11, 0.07);
-}
-
-/* Convertidor — pizarra profunda e índigo zafiro */
-[data-mode='converter'] {
-  --bg-canvas: #f2f3fb;
-  --bg-surface: #ffffff;
-  --bg-subtle: #e6e8f8;
-  --bg-code: #eceefa;
-  --border-hairline: #c9cef0;
-  --border-strong: #9ca5e3;
-  --text-primary: #141736;
-  --text-secondary: #3c4270;
-  --text-muted: #565c8c;
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-soft: #e0e7ff;
-  --accent-text: #3730a3;
-  --mode-veil: rgba(242, 243, 251, 0.89);
-  --mode-glow-1: rgba(99, 102, 241, 0.13);
-  --mode-glow-2: rgba(79, 70, 229, 0.08);
-}
-.dark [data-mode='converter'] {
-  --bg-canvas: #0b0e1b;
-  --bg-surface: #13182e;
-  --bg-subtle: #1a213d;
-  --bg-code: #0d1122;
-  --border-hairline: #242d52;
-  --border-strong: #364378;
-  --text-primary: #eef0fc;
-  --text-secondary: #a9b1dc;
-  --text-muted: #8b94c4;
-  --accent: #6366f1;
-  --accent-hover: #818cf8;
-  --accent-soft: rgba(99, 102, 241, 0.16);
-  --accent-text: #a5b4fc;
-  --mode-veil: rgba(11, 14, 27, 0.91);
-  --mode-glow-1: rgba(99, 102, 241, 0.14);
-  --mode-glow-2: rgba(129, 140, 248, 0.08);
-}
-
-/* Formateador — carbón y menta azulada (teal) */
-[data-mode='formatter'] {
-  --bg-canvas: #edf7f6;
-  --bg-surface: #ffffff;
-  --bg-subtle: #ddf0ee;
-  --bg-code: #e6f4f2;
-  --border-hairline: #b6dbd7;
-  --border-strong: #76c0b8;
-  --text-primary: #0b2422;
-  --text-secondary: #2c524f;
-  --text-muted: #466f6c;
-  --accent: #0f766e;
-  --accent-hover: #115e59;
-  --accent-soft: #ccfbf1;
-  --accent-text: #115e59;
-  --mode-veil: rgba(237, 247, 246, 0.89);
-  --mode-glow-1: rgba(20, 184, 166, 0.14);
-  --mode-glow-2: rgba(13, 148, 136, 0.08);
-}
-.dark [data-mode='formatter'] {
-  --bg-canvas: #081313;
-  --bg-surface: #102020;
-  --bg-subtle: #162b2b;
-  --bg-code: #0a1818;
-  --border-hairline: #1e3b3a;
-  --border-strong: #2c5755;
-  --text-primary: #e6f7f6;
-  --text-secondary: #9ac2bf;
-  --text-muted: #7ca8a4;
-  --accent: #14b8a6;
-  --accent-hover: #0d9488;
-  --accent-soft: rgba(20, 184, 166, 0.15);
-  --accent-text: #5eead4;
-  --mode-veil: rgba(8, 19, 19, 0.91);
-  --mode-glow-1: rgba(20, 184, 166, 0.13);
-  --mode-glow-2: rgba(45, 212, 191, 0.08);
-}
-
-/* Generador QR — carbón y coral / terracota */
-[data-mode='qr'] {
-  --bg-canvas: #fbf4ef;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f5e6dc;
-  --bg-code: #f8ece4;
-  --border-hairline: #e7c9b6;
-  --border-strong: #d49f7d;
-  --text-primary: #29160d;
-  --text-secondary: #5c3a27;
-  --text-muted: #78523d;
-  --accent: #c2410c;
-  --accent-hover: #9a3412;
-  --accent-soft: #ffedd5;
-  --accent-text: #9a3412;
-  --mode-veil: rgba(251, 244, 239, 0.90);
-  --mode-glow-1: rgba(249, 115, 22, 0.14);
-  --mode-glow-2: rgba(234, 88, 12, 0.08);
-}
-.dark [data-mode='qr'] {
-  --bg-canvas: #140d0a;
-  --bg-surface: #201510;
-  --bg-subtle: #2b1c15;
-  --bg-code: #18100c;
-  --border-hairline: #3b271d;
-  --border-strong: #573829;
-  --text-primary: #faeee7;
-  --text-secondary: #cfad99;
-  --text-muted: #b08c78;
-  --accent: #f97316;
-  --accent-hover: #ea580c;
-  --accent-soft: rgba(249, 115, 22, 0.15);
-  --accent-text: #fdba74;
-  --mode-veil: rgba(20, 13, 10, 0.91);
-  --mode-glow-1: rgba(249, 115, 22, 0.14);
-  --mode-glow-2: rgba(251, 146, 60, 0.08);
-}
-
-/* Aprende — azul noche y violeta estudio */
-[data-mode='learn'] {
-  --bg-canvas: #f4f1fb;
-  --bg-surface: #ffffff;
-  --bg-subtle: #e9e2f7;
-  --bg-code: #efeaf9;
-  --border-hairline: #cfc3eb;
-  --border-strong: #a792dc;
-  --text-primary: #1a1230;
-  --text-secondary: #483870;
-  --text-muted: #62538a;
-  --accent: #6d28d9;
-  --accent-hover: #5b21b6;
-  --accent-soft: #ede9fe;
-  --accent-text: #5b21b6;
-  --mode-veil: rgba(244, 241, 251, 0.89);
-  --mode-glow-1: rgba(139, 92, 246, 0.14);
-  --mode-glow-2: rgba(109, 40, 217, 0.08);
-}
-.dark [data-mode='learn'] {
-  --bg-canvas: #100c1b;
-  --bg-surface: #19132b;
-  --bg-subtle: #221a3a;
-  --bg-code: #130e21;
-  --border-hairline: #2f244f;
-  --border-strong: #463575;
-  --text-primary: #f1ecfc;
-  --text-secondary: #b9aad8;
-  --text-muted: #9a8abb;
-  --accent: #8b5cf6;
-  --accent-hover: #7c3aed;
-  --accent-soft: rgba(139, 92, 246, 0.16);
-  --accent-text: #c4b5fd;
-  --mode-veil: rgba(16, 12, 27, 0.91);
-  --mode-glow-1: rgba(139, 92, 246, 0.15);
-  --mode-glow-2: rgba(167, 139, 250, 0.08);
-}
-
-/* Controladores y Caja — pizarra cobre y ámbar circuito */
-[data-mode='toolbox'] {
-  --bg-canvas: #faf6ec;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f3ead4;
-  --bg-code: #f6efe0;
-  --border-hairline: #e2d1a8;
-  --border-strong: #c9ae6d;
-  --text-primary: #241b0a;
-  --text-secondary: #59461e;
-  --text-muted: #735e30;
-  --accent: #b45309;
-  --accent-hover: #92400e;
-  --accent-soft: #fef3c7;
-  --accent-text: #92400e;
-  --mode-veil: rgba(250, 246, 236, 0.90);
-  --mode-glow-1: rgba(245, 158, 11, 0.15);
-  --mode-glow-2: rgba(217, 119, 6, 0.08);
-}
-.dark [data-mode='toolbox'] {
-  --bg-canvas: #130f08;
-  --bg-surface: #1e170c;
-  --bg-subtle: #281f10;
-  --bg-code: #171209;
-  --border-hairline: #382b15;
-  --border-strong: #54401f;
-  --text-primary: #f8f1e2;
-  --text-secondary: #cbb890;
-  --text-muted: #aa966e;
-  --accent: #f59e0b;
-  --accent-hover: #d97706;
-  --accent-soft: rgba(245, 158, 11, 0.15);
-  --accent-text: #fcd34d;
-  --mode-veil: rgba(19, 15, 8, 0.91);
-  --mode-glow-1: rgba(245, 158, 11, 0.13);
-  --mode-glow-2: rgba(251, 191, 36, 0.07);
-}
-
-/* Contención — carbón calmo y carmesí controlado */
-[data-mode='containment'] {
-  --bg-canvas: #fbf2f3;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f6e1e4;
-  --bg-code: #f9eaec;
-  --border-hairline: #e8bfc6;
-  --border-strong: #d48e9a;
-  --text-primary: #2a0f15;
-  --text-secondary: #612e39;
-  --text-muted: #7a4551;
-  --accent: #be123c;
-  --accent-hover: #9f1239;
-  --accent-soft: #ffe4e6;
-  --accent-text: #9f1239;
-  --mode-veil: rgba(251, 242, 243, 0.91);
-  --mode-glow-1: rgba(225, 29, 72, 0.12);
-  --mode-glow-2: rgba(190, 18, 60, 0.07);
-}
-.dark [data-mode='containment'] {
-  --bg-canvas: #140b0e;
-  --bg-surface: #201216;
-  --bg-subtle: #2b181e;
-  --bg-code: #180d11;
-  --border-hairline: #3c222a;
-  --border-strong: #5a313d;
-  --text-primary: #faecef;
-  --text-secondary: #d0a8b2;
-  --text-muted: #b08590;
-  --accent: #e11d48;
-  --accent-hover: #be123c;
-  --accent-soft: rgba(225, 29, 72, 0.15);
-  --accent-text: #fda4af;
-  --mode-veil: rgba(20, 11, 14, 0.92);
-  --mode-glow-1: rgba(225, 29, 72, 0.12);
-  --mode-glow-2: rgba(251, 113, 133, 0.07);
-}
-
-/* Mis Archivos — bóveda azul pizarra y cielo */
-[data-mode='files'] {
-  --bg-canvas: #eff6fc;
-  --bg-surface: #ffffff;
-  --bg-subtle: #e0eef9;
-  --bg-code: #e8f3fb;
-  --border-hairline: #bcd6eb;
-  --border-strong: #7fb3db;
-  --text-primary: #0b2033;
-  --text-secondary: #2e506e;
-  --text-muted: #496b88;
-  --accent: #0369a1;
-  --accent-hover: #075985;
-  --accent-soft: #e0f2fe;
-  --accent-text: #075985;
-  --mode-veil: rgba(239, 246, 252, 0.89);
-  --mode-glow-1: rgba(14, 165, 233, 0.14);
-  --mode-glow-2: rgba(3, 105, 161, 0.08);
-}
-.dark [data-mode='files'] {
-  --bg-canvas: #08111b;
-  --bg-surface: #101f30;
-  --bg-subtle: #162a40;
-  --bg-code: #0a1522;
-  --border-hairline: #1e3854;
-  --border-strong: #2c5278;
-  --text-primary: #e8f3fc;
-  --text-secondary: #9bb8d4;
-  --text-muted: #7d9dbd;
-  --accent: #0ea5e9;
-  --accent-hover: #0284c7;
-  --accent-soft: rgba(14, 165, 233, 0.15);
-  --accent-text: #7dd3fc;
-  --mode-veil: rgba(8, 17, 27, 0.91);
-  --mode-glow-1: rgba(14, 165, 233, 0.14);
-  --mode-glow-2: rgba(56, 189, 248, 0.08);
-}
-
-/* Ajustes y Agente — titanio y salvia esmeralda */
-[data-mode='settings'] {
-  --bg-canvas: #f0f6f4;
-  --bg-surface: #ffffff;
-  --bg-subtle: #e1eee9;
-  --bg-code: #e8f2ee;
-  --border-hairline: #bdd7cd;
-  --border-strong: #81b8a3;
-  --text-primary: #0f241d;
-  --text-secondary: #315448;
-  --text-muted: #4b7063;
-  --accent: #047857;
-  --accent-hover: #065f46;
-  --accent-soft: #d1fae5;
-  --accent-text: #065f46;
-  --mode-veil: rgba(240, 246, 244, 0.89);
-  --mode-glow-1: rgba(16, 185, 129, 0.13);
-  --mode-glow-2: rgba(5, 150, 105, 0.08);
-}
-.dark [data-mode='settings'] {
-  --bg-canvas: #091210;
-  --bg-surface: #111f1b;
-  --bg-subtle: #182b26;
-  --bg-code: #0b1613;
-  --border-hairline: #213a33;
-  --border-strong: #2f544a;
-  --text-primary: #e7f4f0;
-  --text-secondary: #9bbcb1;
-  --text-muted: #7da195;
-  --accent: #10b981;
-  --accent-hover: #059669;
-  --accent-soft: rgba(16, 185, 129, 0.15);
-  --accent-text: #6ee7b7;
-  --mode-veil: rgba(9, 18, 16, 0.91);
-  --mode-glow-1: rgba(16, 185, 129, 0.13);
-  --mode-glow-2: rgba(52, 211, 153, 0.08);
-}
-
-/* Asegurar que los encabezados de cada modo lean nítidos sobre la atmósfera clara u oscura */
+/* Todos los modos heredan el fondo azul liso, bordes finos y azul principal único de :root / .dark */
 .mode-stage[data-mode]:not([data-mode='home']) .cosmos-text-primary {
   color: var(--text-primary);
   text-shadow: none;
@@ -1161,10 +630,44 @@
   .b3-kpi-card,
   .b3-dropzone,
   .b3-progress-smooth,
-  .mode-stage section.calm-surface {
+  .mode-stage section.calm-surface,
+  .wolf-float,
+  .wolf-wag,
+  .wolf-blink,
+  .wolf-load-hop {
     animation: none !important;
     transition: none !important;
     clip-path: none !important;
     transform: none !important;
   }
+}
+
+/* Animaciones ligeras de Robetbot (lobo azul), 100% GPU */
+@keyframes wolf-float-kf {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+@keyframes wolf-wag-kf {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(10deg); }
+}
+@keyframes wolf-blink-kf {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.12); }
+}
+@keyframes wolf-load-hop-kf {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-7px) scale(1.04, 0.96); }
+}
+.wolf-float {
+  animation: wolf-float-kf 3.2s ease-in-out infinite;
+}
+.wolf-wag {
+  animation: wolf-wag-kf 1.8s ease-in-out infinite;
+}
+.wolf-blink {
+  animation: wolf-blink-kf 4.6s ease-in-out infinite;
+}
+.wolf-load-hop {
+  animation: wolf-load-hop-kf 1.05s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
 }

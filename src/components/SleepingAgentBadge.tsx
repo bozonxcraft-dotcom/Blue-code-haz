@@ -118,14 +118,21 @@ export const FloatingAgentLauncher: React.FC<FloatingAgentLauncherProps> = ({awa
         : 'Abrir vista previa de Blogguer últimax (dormido, sin conectar al PC)'
     }
     title={awake ? 'Blogguer últimax listo · abrir' : 'Blogguer últimax dormido · ver vista previa'}
-    className="cosmic-icon-tile fixed right-4 bottom-5 z-40 flex min-h-[54px] items-center gap-2 rounded-2xl px-3 py-2 text-left shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 sm:right-6 sm:bottom-6"
-    style={{'--cosmic-pos': '52% 40%'} as React.CSSProperties}
+    className="fixed right-3 bottom-[calc(0.85rem+env(safe-area-inset-bottom,0px))] z-30 flex min-h-[46px] items-center gap-2 border px-2.5 py-1.5 text-left transition-colors hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:right-5 sm:bottom-5 sm:px-3"
+    style={{
+      backgroundColor: 'var(--bg-surface)',
+      borderColor: awake ? 'var(--accent)' : 'var(--border-hairline)',
+      borderRadius: 'var(--radius-btn)',
+      color: 'var(--text-primary)',
+    }}
   >
-    <SleepingAgentMascot awake={awake} size={32} />
+    <SleepingAgentMascot awake={awake} size={28} />
     <span className="hidden pr-1 leading-tight sm:block">
-      <span className="block text-xs font-bold text-white">Blogguer últimax</span>
-      <span className="block text-[10px] font-medium text-[#DBEAFE]">
-        {awake ? 'Conectado' : 'Dormido · vista previa'}
+      <span className="block text-xs font-semibold" style={{color: 'var(--text-primary)'}}>
+        Blogguer últimax
+      </span>
+      <span className="block text-[10px]" style={{color: awake ? 'var(--accent-text)' : 'var(--text-muted)'}}>
+        {awake ? 'Conectado' : 'Dormido'}
       </span>
     </span>
   </button>

@@ -84,10 +84,11 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({
       className="b3-panel-in mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8"
     >
       <div
-        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 backdrop-blur-md"
+        className="flex flex-wrap items-center justify-between gap-3 border px-4 py-3"
         style={{
-          backgroundColor: 'color-mix(in srgb, var(--bg-surface) 84%, transparent)',
+          backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-hairline)',
+          borderRadius: 'var(--radius-card)',
         }}
       >
         <div className="min-w-0">
@@ -190,10 +191,11 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectTool(item.id)}
-                className="b3-card-lift relative flex h-full min-h-[118px] w-full flex-col items-center justify-center gap-2.5 rounded-2xl border p-3.5 text-center backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E5FC9]"
+                className="b3-card-lift relative flex h-full min-h-[118px] w-full flex-col items-center justify-center gap-2.5 border p-3.5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                 style={{
-                  backgroundColor: 'color-mix(in srgb, var(--bg-surface) 80%, transparent)',
+                  backgroundColor: 'var(--bg-surface)',
                   borderColor: isOpen ? 'var(--accent)' : 'var(--border-hairline)',
+                  borderRadius: 'var(--radius-card)',
                 }}
               >
                 {isOpen && (
@@ -363,6 +365,7 @@ export const DesktopTaskbar: React.FC<DesktopTaskbarProps> = ({
   const [clock, setClock] = useState(() => formatClock(new Date()));
   const rootRef = useRef<HTMLDivElement | null>(null);
   const startBtnRef = useRef<HTMLButtonElement | null>(null);
+  const startMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -373,6 +376,10 @@ export const DesktopTaskbar: React.FC<DesktopTaskbarProps> = ({
 
   useEffect(() => {
     if (!startOpen) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const first = startMenuRef.current?.querySelector<HTMLButtonElement>('button:not([disabled])');
+      first?.focus();
+    });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setStartOpen(false);
@@ -388,6 +395,7 @@ export const DesktopTaskbar: React.FC<DesktopTaskbarProps> = ({
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('touchstart', onPointer);
     return () => {
+      window.cancelAnimationFrame(rafId);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onPointer);
       document.removeEventListener('touchstart', onPointer);
@@ -415,10 +423,11 @@ export const DesktopTaskbar: React.FC<DesktopTaskbarProps> = ({
     >
       {startOpen && (
         <div
+          ref={startMenuRef}
           id="desktop-start-menu"
           role="dialog"
           aria-label="Menú Inicio de escritorio"
-          className="b3-panel-in fixed bottom-[62px] left-3 right-3 z-40 max-h-[min(72dvh,520px)] overflow-y-auto rounded-2xl border p-4 shadow-2xl backdrop-blur-xl sm:right-auto sm:w-[440px]"
+          className="b3-panel-in fixed bottom-[calc(62px+env(safe-area-inset-bottom,0px))] left-3 right-3 z-40 max-h-[min(72dvh,520px)] overflow-y-auto rounded-2xl border p-4 shadow-2xl backdrop-blur-xl sm:right-auto sm:w-[440px]"
           style={{
             backgroundColor: 'color-mix(in srgb, var(--bg-surface) 95%, transparent)',
             borderColor: 'var(--border-hairline)',

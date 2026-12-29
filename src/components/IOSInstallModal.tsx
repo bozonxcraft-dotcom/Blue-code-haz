@@ -1,5 +1,6 @@
-import React, {useEffect} from 'react';
+import React, {useRef} from 'react';
 import {Share, SquarePlus, X} from 'lucide-react';
+import {useDialogA11y} from '../lib/useDialogA11y';
 
 interface IOSInstallModalProps {
   open: boolean;
@@ -7,14 +8,8 @@ interface IOSInstallModalProps {
 }
 
 export const IOSInstallModal: React.FC<IOSInstallModalProps> = ({open, onClose}) => {
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogA11y(open, dialogRef, onClose);
 
   if (!open) return null;
 
@@ -24,6 +19,7 @@ export const IOSInstallModal: React.FC<IOSInstallModalProps> = ({open, onClose})
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="ios-install-title"

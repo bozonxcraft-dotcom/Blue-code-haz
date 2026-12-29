@@ -9,6 +9,7 @@
 - `createdAt` y `updatedAt` solo aceptan `request.time` (nunca reloj del cliente); `createdAt` es inmutable.
 - No se permiten campos sombra (`keys().hasOnly(...)` en creación y `affectedKeys().hasOnly(...)` en actualización).
 - No se almacena correo, teléfono ni imágenes/blobs en Firestore (cero PII en base de datos).
+- Las consultas `list` requieren `isValidId(uid)` y `request.query.limit != null && request.query.limit <= 50` para acotar lecturas y cuota.
 
 ## 2. "Dirty Dozen" Payloads (all MUST return PERMISSION_DENIED)
 1. **Unauthenticated read/write**: `{}` sin `request.auth`.

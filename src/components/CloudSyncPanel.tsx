@@ -26,6 +26,15 @@ function loadFirebase(): Promise<FirebaseMod> {
 
 function friendlyError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
+  if (msg.includes('unauthorized-domain')) {
+    return 'Este dominio aún no está autorizado en Firebase Console (Authentication → Settings → Authorized domains).';
+  }
+  if (msg.includes('operation-not-allowed')) {
+    return 'El acceso con Google está desactivado en Firebase Console (Authentication → Sign-in method).';
+  }
+  if (msg.includes('popup-blocked')) {
+    return 'El navegador bloqueó la ventana de inicio de sesión. Permite ventanas emergentes para este sitio e intenta de nuevo.';
+  }
   if (msg.includes('Quota exceeded')) {
     return 'Se alcanzó la cuota diaria gratuita de Firestore. Se reinicia a medianoche (hora del Pacífico).';
   }
@@ -189,8 +198,14 @@ export const CloudSyncPanel: React.FC = () => {
     setBusy(true);
     try {
       const fb = await loadFirebase();
-      const existingIds = new Set(items.map((i) => i.id));
-      const count = await fb.syncAgentNotesToCloud(user.uid, localNotes, existingIds);
+      const nonAgentIds = new Set(items.filter((i) => i.tipo !== 'ficha_agente').map((i) => i.id));
+      const safeNotes = localNotes.filter((n) => !nonAgentIds.has(n.id));
+      if (!safeNotes.length) {
+        flash('error', 'No hay fichas nuevas para subir sin sobrescribir otros elementos.');
+        return;
+      }
+      const existingIds = new Set(items.filter((i) => i.tipo === 'ficha_agente').map((i) => i.id));
+      const count = await fb.syncAgentNotesToCloud(user.uid, safeNotes, existingIds);
       await refresh(user.uid);
       flash('ok', `${count} ficha(s) del agente sincronizadas a la nube.`);
     } catch (err) {
@@ -329,6 +344,17 @@ export const CloudSyncPanel: React.FC = () => {
           }}
         >
           {notice.text}
+        </p>
+      )}
+
+      {user && !user.emailVerified && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-xl px-3.5 py-2 text-xs font-semibold"
+          style={{backgroundColor: 'var(--warning-bg)', color: 'var(--warning-text)'}}
+        >
+          Tu correo de Google aún no figura como verificado. Las reglas de Firestore bloquean lectura y escritura hasta verificarlo.
         </p>
       )}
 

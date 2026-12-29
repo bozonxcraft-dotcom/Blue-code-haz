@@ -149,7 +149,18 @@ if (placeholdersFound === 0) {
 }
 
 // 4. Verificar ausencia de archivos sensibles en dist/ (Guía §5.1 SEC17)
-const forbiddenPatterns = [/^\.env/, /\.bak$/i, /\.sql$/i, /\.pem$/i, /\.key$/i, /\.zip$/i, /\.md$/i];
+const forbiddenPatterns = [
+  /^\.env/,
+  /\.bak$/i,
+  /\.sql$/i,
+  /\.pem$/i,
+  /\.key$/i,
+  /\.zip$/i,
+  /\.md$/i,
+  /^clave\.json$/i,
+  /serviceAccount.*\.json$/i,
+  /firebase-adminsdk.*\.json$/i,
+];
 for (const file of walkFiles(DIST_DIR)) {
   const name = path.basename(file);
   if (forbiddenPatterns.some((re) => re.test(name))) {

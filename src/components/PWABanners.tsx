@@ -19,7 +19,9 @@ export const PWABanners: React.FC<PWABannersProps> = ({
   return (
     <div
       className={`fixed right-4 left-4 z-40 mx-auto flex max-w-md flex-col gap-2 sm:left-auto${
-        liftForTaskbar ? ' bottom-20' : ' bottom-4'
+        liftForTaskbar
+          ? ' bottom-[calc(5rem+env(safe-area-inset-bottom,0px))]'
+          : ' bottom-[calc(1rem+env(safe-area-inset-bottom,0px))]'
       }`}
     >
       {updateReady && (
