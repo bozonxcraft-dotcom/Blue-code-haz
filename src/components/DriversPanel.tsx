@@ -18,6 +18,7 @@ import {
   Waves,
 } from 'lucide-react';
 import type {AdaptiveLevel} from '../lib/adaptive';
+import {formatLimitMb, getTextLimits, readFileTextInChunks} from '../lib/chunkedText';
 import {copyToClipboard} from '../lib/clipboard';
 import {CONTROLADORES_TRANSPARENCY_NOTICE} from '../lib/driversPro';
 import {
@@ -201,7 +202,14 @@ export const DriversPanel: React.FC<DriversPanelProps> = ({level, hideNotice = f
     setDbNotice(null);
     setDbBusy(true);
     try {
-      const content = await file.text();
+      const textLimits = getTextLimits();
+      const res = await readFileTextInChunks(file, {maxBytes: textLimits.auxMaxBytes});
+      if (res.truncated) {
+        throw new Error(
+          `El archivo usb.ids supera el límite seguro de ${formatLimitMb(textLimits.auxMaxBytes)} (${textLimits.isMobile ? 'móvil' : 'escritorio'}).`,
+        );
+      }
+      const content = res.text;
       const saved = await saveUsbIds(content, 'manual');
       setRawDb(content);
       setDbMeta(saved.meta);

@@ -104,25 +104,32 @@ export const SleepingAgentMascot: React.FC<SleepingAgentMascotProps> = ({
 
 interface FloatingAgentLauncherProps {
   awake: boolean;
+  hidden?: boolean;
   onClick: () => void;
 }
 
 /** Acceso rápido discreto al agente desde cualquier herramienta de Blue Codet */
-export const FloatingAgentLauncher: React.FC<FloatingAgentLauncherProps> = ({awake, onClick}) => (
+export const FloatingAgentLauncher: React.FC<FloatingAgentLauncherProps> = ({
+  awake,
+  hidden = false,
+  onClick,
+}) => (
   <button
     type="button"
     onClick={onClick}
+    aria-hidden={hidden || undefined}
+    tabIndex={hidden ? -1 : undefined}
     aria-label={
       awake
         ? 'Abrir Blogguer últimax (agente local conectado y activo)'
         : 'Abrir vista previa de Blogguer últimax (dormido, sin conectar al PC)'
     }
     title={awake ? 'Blogguer últimax listo · abrir' : 'Blogguer últimax dormido · ver vista previa'}
-    className="fixed right-3 bottom-[calc(0.85rem+env(safe-area-inset-bottom,0px))] z-30 flex min-h-[46px] items-center gap-2 border px-2.5 py-1.5 text-left transition-colors hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:right-5 sm:bottom-5 sm:px-3"
+    className={`bc-glass-panel fixed right-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-30 flex min-h-[48px] items-center gap-2 px-2.5 py-1.5 text-left transition-all duration-150 hover:border-[var(--bc-glass-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:right-5 sm:bottom-5 sm:px-3 ${
+      hidden ? 'pointer-events-none scale-95 opacity-0' : 'opacity-100'
+    }`}
     style={{
-      backgroundColor: 'var(--bg-surface)',
-      borderColor: awake ? 'var(--accent)' : 'var(--border-hairline)',
-      borderRadius: 'var(--radius-btn)',
+      borderColor: awake ? 'var(--bc-active-border)' : 'var(--bc-glass-border)',
       color: 'var(--text-primary)',
     }}
   >
@@ -131,7 +138,7 @@ export const FloatingAgentLauncher: React.FC<FloatingAgentLauncherProps> = ({awa
       <span className="block text-xs font-semibold" style={{color: 'var(--text-primary)'}}>
         Blogguer últimax
       </span>
-      <span className="block text-[10px]" style={{color: awake ? 'var(--accent-text)' : 'var(--text-muted)'}}>
+      <span className="block text-[10px]" style={{color: awake ? 'var(--accent-text)' : 'var(--text-secondary)'}}>
         {awake ? 'Conectado' : 'Dormido'}
       </span>
     </span>

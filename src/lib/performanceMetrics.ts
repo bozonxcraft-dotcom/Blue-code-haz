@@ -2,6 +2,7 @@
  * Cálculo real de métricas de rendimiento a partir de archivos abiertos localmente.
  * Sin datos inventados ni librerías externas.
  */
+import {getLocalItem, setLocalItem} from './localDb';
 import type {VirtualFileEntry} from './myFiles';
 
 export type ChartViewMode = 'donut' | 'bar' | '3d';
@@ -123,7 +124,7 @@ export function formatShortDate(epochMs?: number): string {
 
 export function loadChartViewPref(): ChartViewMode {
   try {
-    const raw = localStorage.getItem(CHART_PREF_KEY);
+    const raw = getLocalItem(CHART_PREF_KEY);
     return raw === 'bar' || raw === '3d' ? raw : 'donut';
   } catch {
     return 'donut';
@@ -132,7 +133,7 @@ export function loadChartViewPref(): ChartViewMode {
 
 export function saveChartViewPref(mode: ChartViewMode): void {
   try {
-    localStorage.setItem(CHART_PREF_KEY, mode);
+    setLocalItem(CHART_PREF_KEY, mode);
   } catch {
     // Ignore storage write errors
   }

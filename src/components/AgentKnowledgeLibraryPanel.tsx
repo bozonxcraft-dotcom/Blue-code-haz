@@ -24,6 +24,7 @@ import {
   type AgentKnowledgeEntry,
   type UserKnowledgeNote,
 } from '../lib/agentKnowledge';
+import {formatLimitMb, getTextLimits, readFileTextInChunks} from '../lib/chunkedText';
 import {copyToClipboard} from '../lib/clipboard';
 import {downloadTextFile} from '../lib/storage';
 
@@ -153,8 +154,14 @@ export const AgentKnowledgeLibraryPanel: React.FC = () => {
     e.target.value = '';
     if (!file) return;
     try {
-      const text = await file.text();
-      const imported = parseImportedKnowledgeJson(text);
+      const textLimits = getTextLimits();
+      const res = await readFileTextInChunks(file, {maxBytes: textLimits.auxMaxBytes});
+      if (res.truncated) {
+        throw new Error(
+          `El JSON supera el límite seguro de ${formatLimitMb(textLimits.auxMaxBytes)} (${textLimits.isMobile ? 'móvil' : 'escritorio'}).`,
+        );
+      }
+      const imported = parseImportedKnowledgeJson(res.text);
       persistNotes([...imported, ...notes], `Importados ${imported.length} apuntes correctamente.`);
     } catch (err) {
       flash('error', err instanceof Error ? err.message : 'Archivo JSON no válido.');

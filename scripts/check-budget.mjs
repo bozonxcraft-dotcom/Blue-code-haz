@@ -3,8 +3,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 const MAX_ENTRY_JS_GZIP_BYTES = 200 * 1024;
-// Fases 2–4: incluye Modo Escritorio, Ventanas y panel UI de Nube (el SDK firebase-sdk-*.js queda fuera del precache offline)
-const MAX_TOTAL_PRECACHE_BYTES = 1.6 * 1024 * 1024;
+// Opción A: precache offline completo de zip.js, jsQR y los 3 Web Workers; firebase-sdk-*.js y vendor/libarchive/ quedan fuera del precache
+const MAX_TOTAL_PRECACHE_BYTES = 2.0 * 1024 * 1024;
 const DIST_DIR = path.resolve('dist');
 const ASSETS_DIR = path.join(DIST_DIR, 'assets');
 
@@ -89,6 +89,7 @@ if (!fs.existsSync(ASSETS_DIR)) {
     if (
       rel.startsWith('assets/aistudio/') ||
       rel.startsWith('assets/firebase-sdk-') ||
+      rel.startsWith('vendor/libarchive/') ||
       rel === 'health.json' ||
       rel === 'og-image.png'
     ) continue;

@@ -4,6 +4,8 @@
  * - El token de sesión vive únicamente en memoria de React (nunca en localStorage).
  */
 
+import {getLocalItem, setLocalItem} from './localDb';
+
 const AGENT_KNOWLEDGE_KEY = 'bluecodet-saber';
 const MAX_REF_CHARS = 1200;
 
@@ -13,7 +15,7 @@ function readAgentReferenceContext(): string {
     '- Conectividad: Ollama local (127.0.0.1:11434), sin APIs de pago. Permisos 1=Observar, 2=Proponer, 3=Aplicar.',
   ];
   try {
-    const raw = window.localStorage.getItem(AGENT_KNOWLEDGE_KEY);
+    const raw = getLocalItem(AGENT_KNOWLEDGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
@@ -198,7 +200,7 @@ export interface ToolExecutionResponse {
 
 export function loadFullRepoPref(): boolean {
   try {
-    return window.localStorage.getItem(FULL_REPO_MODE_KEY) === '1';
+    return getLocalItem(FULL_REPO_MODE_KEY) === '1';
   } catch {
     return false;
   }
@@ -206,7 +208,7 @@ export function loadFullRepoPref(): boolean {
 
 export function saveFullRepoPref(enabled: boolean): void {
   try {
-    window.localStorage.setItem(FULL_REPO_MODE_KEY, enabled ? '1' : '0');
+    setLocalItem(FULL_REPO_MODE_KEY, enabled ? '1' : '0');
   } catch {
     // Modo privado o almacenamiento bloqueado
   }

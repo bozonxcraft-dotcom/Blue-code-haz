@@ -35,68 +35,50 @@ export const LevelBanner: React.FC<LevelBannerProps> = ({
 
   return (
     <div
-      className={embedded ? 'w-full border-t pt-2.5' : 'border-b'}
+      className={embedded ? 'w-full border-t pt-4' : 'border-b'}
       style={{
         backgroundColor: embedded ? 'transparent' : 'var(--bg-subtle)',
-        borderColor: 'var(--border-hairline)',
+        borderColor: 'var(--bc-glass-border)',
       }}
     >
-      <div className={embedded ? 'w-full' : 'mx-auto max-w-6xl px-4 py-2.5 sm:px-6'}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs leading-snug sm:text-sm" style={{color: 'var(--text-primary)'}}>
-              <span className="font-semibold">
-                Tu nivel actual es:{' '}
-                <span style={{color: 'var(--accent-text)'}}>{LEVEL_META[current].label}</span>
-              </span>
-              {adaptive.mode === 'auto' ? (
-                <span style={{color: 'var(--text-muted)'}}> · Automático</span>
-              ) : (
-                <span style={{color: 'var(--text-muted)'}}> · Manual</span>
-              )}
-            </p>
-            <p className="mt-0.5 text-xs leading-snug" style={{color: 'var(--text-secondary)'}}>
-              {reason}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            className="flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition-colors"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-hairline)',
-              color: 'var(--text-primary)',
-            }}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Cambiar nivel
-          </button>
+      <div className={embedded ? 'w-full space-y-3' : 'mx-auto max-w-6xl px-4 py-3 sm:px-6 space-y-3'}>
+        <div className="space-y-1">
+          <p className="text-sm font-semibold leading-snug" style={{color: 'var(--text-primary)'}}>
+            Tu nivel:{' '}
+            <span style={{color: 'var(--accent-text)'}}>{LEVEL_META[current].label}</span>
+            <span className="font-normal" style={{color: 'var(--text-secondary)'}}>
+              {adaptive.mode === 'auto' ? ' · Automático' : ' · Manual'}
+            </span>
+          </p>
+          <p className="text-xs leading-snug" style={{color: 'var(--text-secondary)'}}>
+            {reason}
+          </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="btn-primary flex min-h-[44px] w-full items-center justify-center gap-2 px-4 text-sm font-semibold whitespace-nowrap"
+        >
+          <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{open ? 'Ocultar niveles' : 'Cambiar nivel'}</span>
+        </button>
 
         {open && (
           <div
             role="region"
             aria-label="Selector manual de nivel"
-            className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3"
-            style={{borderColor: 'var(--border-hairline)'}}
+            className="bc-grid-2 border-t pt-3"
+            style={{borderColor: 'var(--bc-glass-border)'}}
           >
             <button
               type="button"
               onClick={() => handleChoose('auto')}
               aria-pressed={adaptive.mode === 'auto'}
-              className="min-h-[40px] rounded-xl border px-3.5 text-xs font-semibold whitespace-nowrap"
-              style={{
-                backgroundColor:
-                  adaptive.mode === 'auto' ? 'var(--accent)' : 'var(--bg-surface)',
-                borderColor:
-                  adaptive.mode === 'auto' ? 'var(--accent)' : 'var(--border-hairline)',
-                color: adaptive.mode === 'auto' ? '#FFFFFF' : 'var(--text-primary)',
-              }}
+              className={`bc-choice-btn ${adaptive.mode === 'auto' ? 'bc-choice-btn--active' : ''}`}
             >
-              Automático (recomendado)
+              <span>{adaptive.mode === 'auto' ? '✓ Automático' : 'Automático'}</span>
             </button>
 
             {LEVELS.map((lvl) => {
@@ -107,14 +89,9 @@ export const LevelBanner: React.FC<LevelBannerProps> = ({
                   type="button"
                   onClick={() => handleChoose('manual', lvl)}
                   aria-pressed={selected}
-                  className="min-h-[40px] rounded-xl border px-3.5 text-xs font-semibold whitespace-nowrap"
-                  style={{
-                    backgroundColor: selected ? 'var(--accent)' : 'var(--bg-surface)',
-                    borderColor: selected ? 'var(--accent)' : 'var(--border-hairline)',
-                    color: selected ? '#FFFFFF' : 'var(--text-primary)',
-                  }}
+                  className={`bc-choice-btn ${selected ? 'bc-choice-btn--active' : ''}`}
                 >
-                  {LEVEL_META[lvl].label}
+                  <span>{selected ? `✓ ${LEVEL_META[lvl].label}` : LEVEL_META[lvl].label}</span>
                 </button>
               );
             })}

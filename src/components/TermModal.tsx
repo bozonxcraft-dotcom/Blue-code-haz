@@ -16,7 +16,7 @@ export const TermModal: React.FC<TermModalProps> = ({term, onClose}) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      className="bc-glass-backdrop bc-glass-backdrop--center bc-fade-in"
       onClick={onClose}
     >
       <div
@@ -24,17 +24,18 @@ export const TermModal: React.FC<TermModalProps> = ({term, onClose}) => {
         role="dialog"
         aria-modal="true"
         aria-labelledby="plain-term-title"
-        className="calm-surface w-full max-w-md rounded-3xl p-6 sm:p-7"
+        className="bc-glass-sheet bc-sheet-in max-w-md"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="bc-sheet-handle" aria-hidden="true" />
+        <div className="bc-sheet-header">
           <div>
             <p className="text-xs font-semibold" style={{color: 'var(--accent-text)'}}>
               En fácil (como a un niño de 10 años)
             </p>
             <h2
               id="plain-term-title"
-              className="mt-1 text-xl font-bold"
+              className="mt-0.5 text-lg font-bold"
               style={{color: 'var(--text-primary)'}}
             >
               {term.shortTitle}
@@ -44,38 +45,41 @@ export const TermModal: React.FC<TermModalProps> = ({term, onClose}) => {
             type="button"
             onClick={onClose}
             aria-label="Cerrar explicación"
-            className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl"
-            style={{color: 'var(--text-secondary)'}}
+            className="bc-icon-btn shrink-0"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <p
-          className="mt-4 text-base leading-relaxed"
-          style={{color: 'var(--text-primary)'}}
-        >
-          {term.explanation10yo}
-        </p>
+        <div className="bc-sheet-body">
+          <p
+            className="text-base leading-relaxed"
+            style={{color: 'var(--text-primary)'}}
+          >
+            {term.explanation10yo}
+          </p>
 
-        <div
-          className="mt-4 rounded-2xl p-4 text-sm leading-relaxed"
-          style={{
-            backgroundColor: 'var(--bg-subtle)',
-            color: 'var(--text-secondary)',
-          }}
-        >
-          <strong style={{color: 'var(--text-primary)'}}>Ejemplo fácil:</strong> {term.example}
+          <div
+            className="rounded-xl border p-4 text-sm leading-relaxed"
+            style={{
+              backgroundColor: 'var(--bc-glass-bg-subtle)',
+              borderColor: 'var(--bc-glass-border)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <strong style={{color: 'var(--text-primary)'}}>Ejemplo fácil:</strong> {term.example}
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-6 min-h-[48px] w-full rounded-xl text-sm font-semibold text-white"
-          style={{backgroundColor: 'var(--accent)'}}
-        >
-          ¡Entendido!
-        </button>
+        <div className="bc-sheet-footer">
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-primary min-h-[44px] w-full text-sm font-semibold"
+          >
+            ¡Entendido!
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -1,15 +1,19 @@
 import {lazy, Suspense, useCallback, useEffect, useRef, useState} from 'react';
 import {ActiveMissionBanner} from './components/ActiveMissionBanner';
-import {AppHeader, type AppView} from './components/AppHeader';
+import {AppHeader, type ActiveOverlay, type AppView} from './components/AppHeader';
 import {DesktopSidebar} from './components/DesktopSidebar';
 import {ErrorBoundary} from './components/ErrorBoundary';
 import {HomeView} from './components/HomeView';
 import {IOSInstallModal} from './components/IOSInstallModal';
 import {PWABanners} from './components/PWABanners';
 import {FloatingAgentLauncher} from './components/SleepingAgentBadge';
-import {BlueWolfLoader} from './components/BlueWolfAvatar';
+import {BlueWolfLoader, WolfNavRunner} from './components/BlueWolfAvatar';
+import {WolfOverlay} from './components/WolfOverlay';
+import type {WolfMood} from './lib/wolfMascot';
 import {TermModal} from './components/TermModal';
 import {loadFullRepoPref, probeAgentStatus} from './lib/agentClient';
+import {formatLimitMb, getTextLimits, readFileTextInChunks} from './lib/chunkedText';
+import {getLocalItem, setLocalItem} from './lib/localDb';
 import {
   evaluateAdaptiveLevel,
   getContentLevel,
@@ -142,22 +146,21 @@ const DESKTOP_MODE_KEY = 'blue-codet:desktop-mode';
 
 function loadDesktopMode(): boolean {
   try {
-    return window.localStorage.getItem(DESKTOP_MODE_KEY) === '1';
+    return getLocalItem(DESKTOP_MODE_KEY) === '1';
   } catch {
     return false;
   }
 }
 
+function getViewWolfMood(view?: AppView): WolfMood {
+  if (view === 'learn') return 'estudiando';
+  if (view === 'doctor' || view === 'legal') return 'alerta';
+  if (view === 'containment') return 'amable';
+  return 'feliz';
+}
+
 function ViewLoadingFallback({view}: {view?: AppView}) {
-  const mood =
-    view === 'learn'
-      ? 'estudiando'
-      : view === 'doctor' || view === 'legal'
-        ? 'alerta'
-        : view === 'containment'
-          ? 'amable'
-          : 'feliz';
-  return <BlueWolfLoader label="Cargando herramienta…" mood={mood} />;
+  return <BlueWolfLoader label="Cargando herramienta…" mood={getViewWolfMood(view)} />;
 }
 
 const MODE_B3_MODEL: Record<AppView, string> = {
@@ -221,23 +224,54 @@ export default function App() {
     };
   }, [activeView]);
 
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [activeOverlay, setActiveOverlay] = useState<ActiveOverlay>('none');
   const [adminToken, setAdminToken] = useState<string | null>(null);
+  const paletteOpen = activeOverlay === 'palette';
+
+  const closeOverlay = useCallback(() => {
+    setActiveOverlay('none');
+  }, []);
+
+  const toggleOverlay = useCallback((next: Exclude<ActiveOverlay, 'none'>) => {
+    setActiveOverlay((prev) => (prev === next ? 'none' : next));
+  }, []);
   const [settingsTabRequest, setSettingsTabRequest] = useState<{
     tab: 'mascota';
     seq: number;
   } | null>(null);
+  const [navRunSeq, setNavRunSeq] = useState<number>(1);
+  const [textScalePop, setTextScalePop] = useState<number>(0);
+  const textScalePopTimerRef = useRef<number | null>(null);
+
+  const pulseTextScale = useCallback(() => {
+    setTextScalePop((n) => n + 1);
+    if (textScalePopTimerRef.current !== null) {
+      window.clearTimeout(textScalePopTimerRef.current);
+    }
+    textScalePopTimerRef.current = window.setTimeout(() => {
+      setTextScalePop(0);
+      textScalePopTimerRef.current = null;
+    }, 260);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (textScalePopTimerRef.current !== null) {
+        window.clearTimeout(textScalePopTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const onShortcut = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setPaletteOpen((prev) => !prev);
+        toggleOverlay('palette');
       }
     };
     window.addEventListener('keydown', onShortcut);
     return () => window.removeEventListener('keydown', onShortcut);
-  }, []);
+  }, [toggleOverlay]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -305,6 +339,10 @@ export default function App() {
       if (view === 'home' && activeView !== 'home') {
         restoreHomeScrollRef.current = true;
       }
+      if (view !== activeView) {
+        setNavRunSeq((n) => n + 1);
+      }
+      setActiveOverlay('none');
       setActiveView(view);
       if (view !== 'home') {
         setOpenWindows((prev) =>
@@ -378,7 +416,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(DESKTOP_MODE_KEY, desktopMode ? '1' : '0');
+      setLocalItem(DESKTOP_MODE_KEY, desktopMode ? '1' : '0');
     } catch {
       // Sin espacio o almacenamiento bloqueado: seguimos en memoria.
     }
@@ -423,9 +461,9 @@ export default function App() {
   }, [comfort.soundEnabled, theme]);
 
   const handleToggleComfortBar = useCallback(() => {
-    setComfort((prev) => ({...prev, barOpen: !prev.barOpen}));
+    toggleOverlay('comfort');
     if (comfort.soundEnabled) playSoftSound('tap');
-  }, [comfort.soundEnabled]);
+  }, [comfort.soundEnabled, toggleOverlay]);
 
   const handleToggleDesktopMode = useCallback(() => {
     setDesktopMode((prev) => {
@@ -474,16 +512,18 @@ export default function App() {
       const nextScale = stepTextScale(comfort.textScale, direction);
       if (nextScale === comfort.textScale) return;
       setComfort((prev) => ({...prev, textScale: nextScale}));
+      pulseTextScale();
       if (comfort.soundEnabled) playSoftSound('scale');
     },
-    [comfort.soundEnabled, comfort.textScale],
+    [comfort.soundEnabled, comfort.textScale, pulseTextScale],
   );
 
   const handleResetTextScale = useCallback(() => {
     if (comfort.textScale === 100) return;
     setComfort((prev) => ({...prev, textScale: 100}));
+    pulseTextScale();
     if (comfort.soundEnabled) playSoftSound('scale');
-  }, [comfort.soundEnabled, comfort.textScale]);
+  }, [comfort.soundEnabled, comfort.textScale, pulseTextScale]);
 
   const handleInstallClick = useCallback(() => {
     if (isInstallable) {
@@ -503,8 +543,14 @@ export default function App() {
 
   const handleImportBackup = useCallback(async (file: File) => {
     try {
-      const text = await file.text();
-      const backup = parseBackupFile(text);
+      const textLimits = getTextLimits();
+      const res = await readFileTextInChunks(file, {maxBytes: textLimits.auxMaxBytes});
+      if (res.truncated) {
+        throw new Error(
+          `La copia supera el límite seguro de ${formatLimitMb(textLimits.auxMaxBytes)} (${textLimits.isMobile ? 'móvil' : 'escritorio'}).`,
+        );
+      }
+      const backup = parseBackupFile(res.text);
       applyBackupData(backup);
       setTheme(backup.theme);
       setConverter(backup.converter);
@@ -754,13 +800,22 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-    <div className="relative flex min-h-dvh flex-col">
-      {/* Fondo liso sin imagen detrás */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0"
-        style={{backgroundColor: 'var(--bg-canvas)'}}
-      />
+    <div className="b3-app-enter relative flex min-h-dvh flex-col">
+      {/* Fondo fijo de cosmos con capa oscura protectora (55–65%) y lobo geométrico opcional */}
+      <div aria-hidden="true" className="cosmos-fixed-layer">
+        <img
+          src="/cosmos.webp"
+          alt=""
+          decoding="async"
+          loading="eager"
+          className="cosmos-fixed-img"
+        />
+        <div className="cosmos-fixed-scrim" />
+        <WolfOverlay
+          visible={comfort.wolfOverlayEnabled}
+          className={theme === 'dark' ? 'opacity-[0.28]' : 'opacity-[0.20]'}
+        />
+      </div>
 
       <a
         href="#contenido-principal"
@@ -776,7 +831,6 @@ export default function App() {
           theme={theme}
           onToggleTheme={handleToggleTheme}
           comfort={comfort}
-          onToggleComfortBar={handleToggleComfortBar}
           onToggleSound={handleToggleSound}
           onToggleMusic={handleToggleMusic}
           onSelectMusicPreset={handleSelectMusicPreset}
@@ -791,16 +845,32 @@ export default function App() {
           onInstallClick={handleInstallClick}
           desktopMode={desktopMode}
           onToggleDesktopMode={handleToggleDesktopMode}
-          onOpenCommandPalette={() => setPaletteOpen(true)}
+          activeOverlay={activeOverlay}
+          onToggleOverlay={toggleOverlay}
+          onCloseOverlay={closeOverlay}
+          onExportBackup={handleExportBackup}
+          onOpenSettingsTab={(tab) => {
+            setSettingsTabRequest((prev) => ({
+              tab,
+              seq: (prev?.seq ?? 0) + 1,
+            }));
+            handleNavigate('settings');
+          }}
         />
       </div>
+
+      <WolfNavRunner
+        runKey={navRunSeq}
+        mood={getViewWolfMood(activeView)}
+        agentAwake={agentAwake}
+      />
 
       <div className="flex min-w-0 flex-1">
         {!desktopMode && (
           <DesktopSidebar
             activeView={activeView}
             onNavigate={handleNavigate}
-            onOpenCommandPalette={() => setPaletteOpen(true)}
+            onOpenCommandPalette={() => toggleOverlay('palette')}
           />
         )}
 
@@ -810,7 +880,7 @@ export default function App() {
           tabIndex={-1}
           data-mode={activeView}
           data-b3={MODE_B3_MODEL[activeView]}
-          className={`mode-stage relative z-10 flex min-w-0 flex-1 flex-col outline-none${desktopMode ? ' pb-[calc(4rem+env(safe-area-inset-bottom,0px))]' : ''}`}
+          className={`mode-stage relative z-10 flex min-w-0 flex-1 flex-col outline-none${textScalePop > 0 ? ' b3-text-scale-pulse' : ''}${desktopMode ? ' pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]' : ' pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] sm:pb-20'}`}
         >
         {activeMission && activeView === activeMission.targetView && (
           <ActiveMissionBanner
@@ -986,7 +1056,7 @@ export default function App() {
         <Suspense fallback={null}>
           <CommandPalette
             open={paletteOpen}
-            onClose={() => setPaletteOpen(false)}
+            onClose={closeOverlay}
             onNavigate={handleNavigate}
             theme={theme}
             onToggleTheme={handleToggleTheme}
@@ -1029,6 +1099,7 @@ export default function App() {
       {!desktopMode && activeView !== 'settings' && (
         <FloatingAgentLauncher
           awake={agentAwake}
+          hidden={activeOverlay !== 'none'}
           onClick={() => handleNavigate('settings')}
         />
       )}
@@ -1039,6 +1110,14 @@ export default function App() {
           agentAwake={agentAwake}
           desktopMode={desktopMode}
           adminActive={Boolean(adminToken)}
+          overlayBlocked={activeOverlay !== 'none' && activeOverlay !== 'wolf'}
+          dialogOpen={activeOverlay === 'wolf'}
+          onDialogOpenChange={(open) => {
+            setActiveOverlay((prev) => {
+              if (open) return 'wolf';
+              return prev === 'wolf' ? 'none' : prev;
+            });
+          }}
           onAdminToken={(nextToken) => {
             setAdminToken(nextToken);
             setAgentAwake(true);

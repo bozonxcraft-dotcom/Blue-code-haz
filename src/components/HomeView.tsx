@@ -58,8 +58,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="relative flex w-full flex-1 flex-col overflow-clip">
-      <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-10 lg:max-w-5xl xl:max-w-6xl">
-        <div className="mx-auto w-full max-w-lg text-center lg:max-w-xl">
+      <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6 sm:gap-8 sm:px-6 sm:py-10 lg:max-w-5xl xl:max-w-6xl">
+        <div className="bc-glass-panel mx-auto w-full max-w-xl p-5 text-center sm:p-6">
           <h1
             className="text-2xl font-bold tracking-tight sm:text-3xl"
             style={{color: 'var(--text-primary)', textWrap: 'balance'}}
@@ -73,10 +73,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
             Rápido, privado y guardado en tu equipo.
           </p>
 
-          <div className="relative mt-5">
+          <div className="relative mt-4">
             <Search
               className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
-              style={{color: 'var(--text-muted)'}}
+              style={{color: 'var(--text-secondary)'}}
               aria-hidden="true"
             />
             <input
@@ -85,10 +85,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar herramienta…"
               aria-label="Buscar herramienta en Inicio"
-              className="min-h-[44px] w-full border pr-10 pl-10 text-sm"
+              className="min-h-[44px] w-full border pr-11 pl-10 text-sm"
               style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
+                backgroundColor: 'var(--bc-glass-bg-subtle)',
+                borderColor: 'var(--bc-glass-border)',
                 borderRadius: 'var(--radius-btn)',
                 color: 'var(--text-primary)',
               }}
@@ -98,8 +98,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Limpiar búsqueda"
-                className="absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg"
-                style={{color: 'var(--text-muted)'}}
+                className="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg"
+                style={{color: 'var(--text-secondary)'}}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -109,23 +109,23 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         <section
           aria-label="Herramientas principales"
-          className="relative z-10 mt-7 sm:mt-8"
+          className="relative z-10"
         >
           {filteredTools.length === 0 ? (
             <div
-              className="calm-surface p-8 text-center text-sm"
-              style={{color: 'var(--text-secondary)', borderRadius: 'var(--radius-card)'}}
+              className="bc-glass-panel p-8 text-center text-sm"
+              style={{color: 'var(--text-secondary)'}}
             >
               Sin resultados para &ldquo;{searchQuery.trim()}&rdquo;.
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-3">
+            <div className="b3-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
               {filteredTools.map(({id, title, cosmicPos}) => (
                 <button
                   key={id}
                   type="button"
                   onClick={() => onSelectTool(id)}
-                  className="calm-button-card group flex min-h-[96px] w-full flex-col items-center justify-center gap-2.5 px-4 py-4 text-center sm:min-h-[92px] sm:flex-row sm:justify-start sm:gap-4 sm:px-5 sm:py-5 sm:text-left"
+                  className="calm-button-card b3-card-lift group flex min-h-[96px] w-full flex-col items-center justify-center gap-2 px-4 py-4 text-center sm:min-h-[88px] sm:flex-row sm:justify-start sm:gap-4 sm:px-5 sm:py-4 sm:text-left"
                 >
                   <ToolCosmicIcon
                     id={id}
@@ -144,53 +144,38 @@ export const HomeView: React.FC<HomeViewProps> = ({
           )}
         </section>
 
-        <div className="relative z-10 mt-8 flex justify-center sm:mt-10">
+        <div className="relative z-10 flex justify-center">
           <button
             type="button"
             onClick={() => onSelectTool('learn')}
-            className="btn-primary inline-flex min-h-[48px] items-center gap-2 px-6 text-sm font-semibold"
+            className="btn-primary inline-flex min-h-[48px] items-center gap-2 px-6 text-sm font-semibold shadow-lg"
           >
             <span>Abrir guía en Aprende</span>
             <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
           </button>
         </div>
 
-        <footer
-          className="relative z-10 mt-10 flex flex-col items-center justify-between gap-4 border-t pt-6 pb-16 sm:mt-14 sm:flex-row sm:pb-6"
-          style={{borderColor: 'var(--border-hairline)'}}
-        >
-          <p className="text-xs sm:text-sm" style={{color: 'var(--text-muted)'}}>
+        <footer className="bc-glass-panel relative z-10 flex flex-col items-stretch justify-between gap-4 p-4 sm:flex-row sm:items-center sm:px-5 sm:py-4">
+          <p className="text-center text-xs sm:text-left sm:text-sm" style={{color: 'var(--text-secondary)'}}>
             Datos locales. Haz una copia si cambias de equipo.
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <div className="bc-grid-2 shrink-0 sm:w-auto sm:min-w-[260px]">
             <button
               type="button"
               onClick={onExportBackup}
-              className="flex min-h-[44px] items-center gap-2 border px-4 text-sm font-medium whitespace-nowrap transition-colors"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
-                borderRadius: 'var(--radius-btn)',
-                color: 'var(--text-primary)',
-              }}
+              className="bc-choice-btn whitespace-nowrap"
             >
               <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Exportar
+              <span>Exportar</span>
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex min-h-[44px] items-center gap-2 border px-4 text-sm font-medium whitespace-nowrap transition-colors"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
-                borderRadius: 'var(--radius-btn)',
-                color: 'var(--text-primary)',
-              }}
+              className="bc-choice-btn whitespace-nowrap"
             >
               <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Importar
+              <span>Importar</span>
             </button>
             <input
               ref={fileInputRef}

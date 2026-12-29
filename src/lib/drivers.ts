@@ -1,3 +1,5 @@
+import {getLocalItem, removeLocalItem, setLocalItem} from './localDb';
+
 export const USB_IDS_URL = 'https://raw.githubusercontent.com/usbids/usbids/master/usb.ids';
 export const USB_IDS_STORAGE_KEY = 'navaja-usbids';
 export const USB_IDS_META_KEY = 'navaja-usbids-meta';
@@ -6,7 +8,7 @@ const IDB_NAME = 'bluecodet-drivers';
 const IDB_STORE = 'usbids';
 const IDB_KEY = 'db';
 const FETCH_TIMEOUT_MS = 8000;
-const MAX_USB_IDS_BYTES = 4 * 1024 * 1024;
+const MAX_USB_IDS_BYTES = 10 * 1024 * 1024;
 
 export interface UsbIdsMeta {
   source: 'online' | 'manual' | 'builtin';
@@ -453,14 +455,14 @@ async function idbDeleteUsbIds(): Promise<void> {
 export function readStoredUsbIdsSync(): {raw: string; meta: UsbIdsMeta} {
   let raw = '';
   try {
-    raw = localStorage.getItem(USB_IDS_STORAGE_KEY) ?? '';
+    raw = getLocalItem(USB_IDS_STORAGE_KEY) ?? '';
   } catch {
     raw = '';
   }
 
   let meta: UsbIdsMeta | null = null;
   try {
-    const metaRaw = localStorage.getItem(USB_IDS_META_KEY);
+    const metaRaw = getLocalItem(USB_IDS_META_KEY);
     if (metaRaw) meta = JSON.parse(metaRaw) as UsbIdsMeta;
   } catch {
     meta = null;
@@ -498,7 +500,7 @@ export async function readStoredUsbIdsAsync(): Promise<{raw: string; meta: UsbId
   const idx = buildUsbIdsIndex(fromIdb);
   let meta: UsbIdsMeta | null = null;
   try {
-    const metaRaw = localStorage.getItem(USB_IDS_META_KEY);
+    const metaRaw = getLocalItem(USB_IDS_META_KEY);
     if (metaRaw) meta = JSON.parse(metaRaw) as UsbIdsMeta;
   } catch {
     meta = null;
@@ -520,7 +522,7 @@ export async function saveUsbIds(
   source: 'online' | 'manual',
 ): Promise<{meta: UsbIdsMeta; storage: 'localStorage' | 'indexedDB' | 'memory'}> {
   if (raw.length > MAX_USB_IDS_BYTES) {
-    throw new Error('El archivo usb.ids supera el límite seguro de 4 MB.');
+    throw new Error('El archivo usb.ids supera el límite seguro de 10 MB.');
   }
   const index = buildUsbIdsIndex(raw);
   if (index.vendorCount === 0) {
@@ -535,29 +537,22 @@ export async function saveUsbIds(
     productCount: index.productCount,
   };
 
-  try {
-    localStorage.setItem(USB_IDS_META_KEY, JSON.stringify(meta));
-  } catch {
-    // Continuar con IndexedDB
+  setLocalItem(USB_IDS_META_KEY, JSON.stringify(meta));
+
+  // Guardar directamente en IndexedDB para no saturar los 5 MB de localStorage
+  const idbOk = await idbSetUsbIds(raw);
+  if (idbOk) {
+    removeLocalItem(USB_IDS_STORAGE_KEY);
+    return {meta, storage: 'indexedDB'};
   }
 
-  try {
-    localStorage.setItem(USB_IDS_STORAGE_KEY, raw);
-    await idbDeleteUsbIds();
-    return {meta, storage: 'localStorage'};
-  } catch {
-    const ok = await idbSetUsbIds(raw);
-    return {meta, storage: ok ? 'indexedDB' : 'memory'};
-  }
+  const savedFallback = setLocalItem(USB_IDS_STORAGE_KEY, raw);
+  return {meta, storage: savedFallback ? 'localStorage' : 'memory'};
 }
 
 export async function clearStoredUsbIds(): Promise<void> {
-  try {
-    localStorage.removeItem(USB_IDS_STORAGE_KEY);
-    localStorage.removeItem(USB_IDS_META_KEY);
-  } catch {
-    // Sin bloqueo
-  }
+  removeLocalItem(USB_IDS_STORAGE_KEY);
+  removeLocalItem(USB_IDS_META_KEY);
   await idbDeleteUsbIds();
 }
 

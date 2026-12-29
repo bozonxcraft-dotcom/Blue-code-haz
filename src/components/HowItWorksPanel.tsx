@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {getLocalItem, setLocalItem} from '../lib/localDb';
 import {
   Bluetooth,
   Keyboard,
@@ -32,7 +33,7 @@ const CANVAS_HEIGHT = 380;
 
 function loadShowMathPref(): boolean {
   try {
-    return window.localStorage.getItem(MATH_PREF_KEY) !== '0';
+    return getLocalItem(MATH_PREF_KEY) !== '0';
   } catch {
     return true;
   }
@@ -40,7 +41,7 @@ function loadShowMathPref(): boolean {
 
 function saveShowMathPref(show: boolean): void {
   try {
-    window.localStorage.setItem(MATH_PREF_KEY, show ? '1' : '0');
+    setLocalItem(MATH_PREF_KEY, show ? '1' : '0');
   } catch {
     // Modo privado o almacenamiento bloqueado
   }

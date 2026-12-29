@@ -3,11 +3,16 @@ import type {WolfMood, WolfTone} from '../lib/wolfMascot';
 import {SleepingAgentMascot} from './SleepingAgentBadge';
 
 export type WolfToneVisual = WolfTone;
+export type WolfIdleAction = 'none' | 'walk' | 'run' | 'jump' | 'scratch' | 'bark' | 'wave' | 'hop';
+export type WolfReaction = 'none' | 'enojado' | 'mareado' | 'asustado';
 
 interface BlueWolfSvgProps {
   tone?: WolfToneVisual;
   mood?: WolfMood;
+  idleAction?: WolfIdleAction;
+  reaction?: WolfReaction;
   loading?: boolean;
+  running?: boolean;
   adminActive?: boolean;
   size?: number;
   className?: string;
@@ -24,7 +29,10 @@ function resolveVisualMood(tone: WolfToneVisual, mood?: WolfMood): WolfMood {
 export const BlueWolfSvg: React.FC<BlueWolfSvgProps> = ({
   tone = 'equilibrado',
   mood,
+  idleAction = 'none',
+  reaction = 'none',
   loading = false,
+  running = false,
   adminActive = false,
   size = 54,
   className = '',
@@ -39,54 +47,103 @@ export const BlueWolfSvg: React.FC<BlueWolfSvgProps> = ({
 
   const eyeColor = adminActive
     ? '#34D399'
-    : visualMood === 'acido'
-      ? '#FBBF24'
-      : visualMood === 'alerta'
-        ? '#22D3EE'
-        : visualMood === 'feliz'
-          ? '#FDE68A'
-          : visualMood === 'triste'
-            ? '#93C5FD'
-            : '#7DD3FC';
+    : reaction === 'enojado'
+      ? '#FCA5A5'
+      : reaction === 'mareado'
+        ? '#C4B5FD'
+        : reaction === 'asustado'
+          ? '#E0F2FE'
+          : visualMood === 'acido'
+            ? '#FBBF24'
+            : visualMood === 'alerta'
+              ? '#22D3EE'
+              : visualMood === 'feliz'
+                ? '#FDE68A'
+                : visualMood === 'triste'
+                  ? '#93C5FD'
+                  : '#7DD3FC';
 
   const accentStroke = adminActive
     ? '#6EE7B7'
-    : visualMood === 'alerta'
-      ? '#67E8F9'
-      : '#BAE6FD';
+    : reaction === 'enojado'
+      ? '#FCA5A5'
+      : reaction === 'mareado'
+        ? '#C4B5FD'
+        : visualMood === 'alerta'
+          ? '#67E8F9'
+          : '#BAE6FD';
 
   const dropGlow = adminActive
     ? 'drop-shadow(0 0 11px rgba(16, 185, 129, 0.62))'
-    : visualMood === 'triste'
-      ? 'drop-shadow(0 0 9px rgba(96, 165, 250, 0.42))'
-      : visualMood === 'acido'
-        ? 'drop-shadow(0 0 11px rgba(251, 191, 36, 0.45))'
-        : visualMood === 'dormilon'
-          ? 'drop-shadow(0 0 7px rgba(59, 130, 246, 0.34))'
-          : 'drop-shadow(0 0 11px rgba(59, 130, 246, 0.58))';
+    : reaction === 'enojado'
+      ? 'drop-shadow(0 0 12px rgba(239, 68, 68, 0.6))'
+      : reaction === 'mareado'
+        ? 'drop-shadow(0 0 11px rgba(167, 139, 250, 0.58))'
+        : reaction === 'asustado'
+          ? 'drop-shadow(0 0 10px rgba(147, 197, 253, 0.5))'
+          : visualMood === 'triste'
+            ? 'drop-shadow(0 0 9px rgba(96, 165, 250, 0.42))'
+            : visualMood === 'acido'
+              ? 'drop-shadow(0 0 11px rgba(251, 191, 36, 0.45))'
+              : visualMood === 'dormilon'
+                ? 'drop-shadow(0 0 7px rgba(59, 130, 246, 0.34))'
+                : 'drop-shadow(0 0 11px rgba(59, 130, 246, 0.58))';
 
-  const bodyMotionClass = loading
-    ? 'wolf-load-hop'
-    : visualMood === 'triste'
-      ? 'wolf-sad-sway'
-      : visualMood === 'acido'
-        ? 'wolf-smirk-tilt'
-        : visualMood === 'estudiando'
-          ? 'wolf-study-nod'
-          : visualMood === 'dormilon'
-            ? 'wolf-breathe-slow'
-            : 'wolf-float';
+  const isRunning = running || idleAction === 'run';
+  const isJumping = idleAction === 'jump' && !running && !loading;
+  const isWalking = idleAction === 'walk' && !isRunning && !isJumping && !loading;
+  const isScratching = idleAction === 'scratch' && !isRunning && !isJumping && !loading;
+  const isBarking = idleAction === 'bark' && !isRunning && !isJumping && !loading;
+  const isHopping = idleAction === 'hop' && !isRunning && !isJumping && !loading;
+  const isWaving = idleAction === 'wave' && !isRunning && !isJumping && !loading;
+
+  const bodyMotionClass =
+    reaction === 'enojado'
+      ? 'wolf-angry-shake'
+      : reaction === 'mareado'
+        ? 'wolf-dizzy-wobble'
+        : reaction === 'asustado'
+          ? 'wolf-scared-shiver'
+          : isJumping
+            ? 'wolf-jump-arc'
+            : isRunning
+              ? 'wolf-run-body'
+              : loading
+                ? 'wolf-load-hop'
+                : isBarking || isHopping
+                  ? 'wolf-bark-hop'
+                  : isScratching
+                    ? 'wolf-scratch-head'
+                    : isWalking
+                      ? 'wolf-walk-bob'
+                      : visualMood === 'triste'
+                        ? 'wolf-sad-sway'
+                        : visualMood === 'acido'
+                          ? 'wolf-smirk-tilt'
+                          : visualMood === 'estudiando'
+                            ? 'wolf-study-nod'
+                            : visualMood === 'dormilon'
+                              ? 'wolf-breathe-slow'
+                              : 'wolf-float';
 
   const tailMotionClass =
-    loading || visualMood === 'feliz'
-      ? 'wolf-wag-fast'
-      : visualMood === 'triste' || visualMood === 'dormilon'
-        ? ''
-        : 'wolf-wag';
+    reaction === 'asustado'
+      ? ''
+      : isRunning || isJumping || loading || isBarking || isHopping || isWaving || isWalking || reaction === 'enojado' || visualMood === 'feliz'
+        ? 'wolf-wag-fast'
+        : visualMood === 'triste' || visualMood === 'dormilon'
+          ? ''
+          : 'wolf-wag';
 
-  const showBlush = visualMood === 'feliz' || visualMood === 'amable';
+  const showBlush =
+    reaction === 'none' && (visualMood === 'feliz' || visualMood === 'amable' || isWaving);
   const showBlink =
-    visualMood !== 'feliz' && visualMood !== 'dormilon' && !loading;
+    reaction === 'none' &&
+    visualMood !== 'feliz' &&
+    visualMood !== 'dormilon' &&
+    !loading &&
+    !isRunning &&
+    !isBarking;
 
   return (
     <svg
@@ -185,28 +242,56 @@ export const BlueWolfSvg: React.FC<BlueWolfSvgProps> = ({
       {/* Cuerpo pequeño sentado */}
       <ellipse cx="40" cy="57" rx="16" ry="13" fill={`url(#${furId})`} stroke="#1E3A8A" strokeWidth="1.4" />
       <ellipse cx="40" cy="59" rx="9" ry="9" fill={`url(#${bellyId})`} />
-      {/* Patitas */}
-      <ellipse cx="32" cy="68" rx="5.5" ry="3.5" fill="#E0F2FE" stroke="#1E40AF" strokeWidth="1.2" />
-      <ellipse cx="48" cy="68" rx="5.5" ry="3.5" fill="#E0F2FE" stroke="#1E40AF" strokeWidth="1.2" />
+      {/* Patitas (alternan al correr o caminar) */}
+      <ellipse
+        cx="32"
+        cy="68"
+        rx="5.5"
+        ry="3.5"
+        fill="#E0F2FE"
+        stroke="#1E40AF"
+        strokeWidth="1.2"
+        className={isRunning || isWalking ? 'wolf-paw-l' : undefined}
+        style={isRunning || isWalking ? {transformOrigin: '32px 66px'} : undefined}
+      />
+      <ellipse
+        cx="48"
+        cy="68"
+        rx="5.5"
+        ry="3.5"
+        fill="#E0F2FE"
+        stroke="#1E40AF"
+        strokeWidth="1.2"
+        className={isRunning || isWalking ? 'wolf-paw-r' : undefined}
+        style={isRunning || isWalking ? {transformOrigin: '48px 66px'} : undefined}
+      />
       {/* Collar metálico + insignia */}
-      <path d="M27 49 Q40 54 53 49" stroke={adminActive ? '#10B981' : '#0F172A'} strokeWidth="4" strokeLinecap="round" />
-      <circle cx="40" cy="52" r="3.4" fill={adminActive ? '#6EE7B7' : visualMood === 'acido' ? '#FBBF24' : '#38BDF8'} stroke="#0F172A" strokeWidth="1" />
+      <path d="M27 49 Q40 54 53 49" stroke={adminActive ? '#10B981' : reaction === 'enojado' ? '#7F1D1D' : '#0F172A'} strokeWidth="4" strokeLinecap="round" />
+      <circle cx="40" cy="52" r="3.4" fill={adminActive ? '#6EE7B7' : reaction === 'enojado' ? '#F87171' : reaction === 'mareado' ? '#A78BFA' : visualMood === 'acido' ? '#FBBF24' : '#38BDF8'} stroke="#0F172A" strokeWidth="1" />
 
-      {/* Orejas puntiagudas (caídas en triste, con twitch sutil en otros estados) */}
+      {/* Orejas puntiagudas (aplanadas en susto/enojo, caídas en triste, con twitch vivo en otros estados) */}
       <g
         style={{
           transformOrigin: '26px 26px',
           transform:
-            visualMood === 'triste'
-              ? 'rotate(-26deg) translateY(3px)'
-              : visualMood === 'dormilon'
-                ? 'rotate(-9deg)'
-                : undefined,
+            reaction === 'asustado'
+              ? 'rotate(-34deg) translateY(5px)'
+              : reaction === 'enojado'
+                ? 'rotate(-20deg) translateY(2px)'
+                : visualMood === 'triste'
+                  ? 'rotate(-26deg) translateY(3px)'
+                  : visualMood === 'dormilon'
+                    ? 'rotate(-9deg)'
+                    : undefined,
         }}
       >
         <g
           className={
-            visualMood !== 'triste' && visualMood !== 'dormilon' ? 'wolf-ear-twitch' : ''
+            isScratching
+              ? 'wolf-scratch-ear'
+              : reaction === 'none' && visualMood !== 'triste' && visualMood !== 'dormilon'
+                ? 'wolf-ear-twitch'
+                : ''
           }
           style={{transformOrigin: '26px 26px'}}
         >
@@ -218,16 +303,22 @@ export const BlueWolfSvg: React.FC<BlueWolfSvgProps> = ({
         style={{
           transformOrigin: '54px 26px',
           transform:
-            visualMood === 'triste'
-              ? 'rotate(26deg) translateY(3px)'
-              : visualMood === 'dormilon'
-                ? 'rotate(9deg)'
-                : undefined,
+            reaction === 'asustado'
+              ? 'rotate(34deg) translateY(5px)'
+              : reaction === 'enojado'
+                ? 'rotate(20deg) translateY(2px)'
+                : visualMood === 'triste'
+                  ? 'rotate(26deg) translateY(3px)'
+                  : visualMood === 'dormilon'
+                    ? 'rotate(9deg)'
+                    : undefined,
         }}
       >
         <g
           className={
-            visualMood !== 'triste' && visualMood !== 'dormilon' ? 'wolf-ear-twitch-r' : ''
+            reaction === 'none' && visualMood !== 'triste' && visualMood !== 'dormilon'
+              ? 'wolf-ear-twitch-r'
+              : ''
           }
           style={{transformOrigin: '54px 26px'}}
         >
@@ -259,7 +350,36 @@ export const BlueWolfSvg: React.FC<BlueWolfSvgProps> = ({
 
       {/* Ojos y cejas expresivos */}
       <g className={showBlink ? 'wolf-blink' : ''} style={{transformOrigin: '40px 33px'}}>
-        {visualMood === 'acido' ? (
+        {reaction === 'enojado' ? (
+          <>
+            <path d="M25.5 29 L36 33.4" stroke="#0F172A" strokeWidth="2.8" strokeLinecap="round" />
+            <path d="M54.5 29 L44 33.4" stroke="#0F172A" strokeWidth="2.8" strokeLinecap="round" />
+            <circle cx="31.5" cy="35.3" r="2.8" fill="#0F172A" />
+            <circle cx="32.2" cy="34.5" r="1.2" fill="#F87171" />
+            <circle cx="48.5" cy="35.3" r="2.8" fill="#0F172A" />
+            <circle cx="47.8" cy="34.5" r="1.2" fill="#F87171" />
+          </>
+        ) : reaction === 'mareado' ? (
+          <>
+            <g className="wolf-dizzy-spin" style={{transformOrigin: '31.5px 34.5px'}}>
+              <circle cx="31.5" cy="34.5" r="4.1" stroke="#0F172A" strokeWidth="1.6" fill="none" />
+              <path d="M31.5 34.5 m-1.9 0 a1.9 1.9 0 1 0 3.8 0 a1.1 1.1 0 1 0 -2.2 0" stroke="#A78BFA" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+            </g>
+            <g className="wolf-dizzy-spin" style={{transformOrigin: '48.5px 34.5px'}}>
+              <circle cx="48.5" cy="34.5" r="4.1" stroke="#0F172A" strokeWidth="1.6" fill="none" />
+              <path d="M48.5 34.5 m-1.9 0 a1.9 1.9 0 1 0 3.8 0 a1.1 1.1 0 1 0 -2.2 0" stroke="#A78BFA" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+            </g>
+          </>
+        ) : reaction === 'asustado' ? (
+          <>
+            <path d="M26 30.2 Q31 27.5 35.5 29.5" stroke="#0F172A" strokeWidth="2.1" strokeLinecap="round" fill="none" />
+            <path d="M54 30.2 Q49 27.5 44.5 29.5" stroke="#0F172A" strokeWidth="2.1" strokeLinecap="round" fill="none" />
+            <circle cx="31.5" cy="34.6" r="4.3" fill="#FFFFFF" stroke="#0F172A" strokeWidth="1.5" />
+            <circle cx="31.5" cy="34.6" r="1.4" fill="#0F172A" />
+            <circle cx="48.5" cy="34.6" r="4.3" fill="#FFFFFF" stroke="#0F172A" strokeWidth="1.5" />
+            <circle cx="48.5" cy="34.6" r="1.4" fill="#0F172A" />
+          </>
+        ) : visualMood === 'acido' ? (
           <>
             <path d="M26.5 30.5 L35.5 33.4" stroke="#0F172A" strokeWidth="2.4" strokeLinecap="round" />
             <circle cx="31.5" cy="35.1" r="2.7" fill="#0F172A" />
@@ -317,8 +437,35 @@ export const BlueWolfSvg: React.FC<BlueWolfSvgProps> = ({
         )}
       </g>
 
+      {/* Señales visuales de enojo, mareo o susto */}
+      {reaction === 'enojado' && (
+        <path
+          d="M57 18 L60 22 L64 19 M60 22 L63 26 M55 24 L59 22"
+          stroke="#F87171"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      )}
+      {reaction === 'mareado' && (
+        <g className="wolf-dizzy-spin" style={{transformOrigin: '40px 11px'}}>
+          <circle cx="29" cy="11" r="2.1" fill="#FDE68A" />
+          <circle cx="51" cy="11" r="2.1" fill="#C4B5FD" />
+        </g>
+      )}
+      {reaction === 'asustado' && (
+        <path
+          d="M58.5 29 C58.5 29, 56 32.5, 56 34 A2.5 2.5 0 0 0 61 34 C61 32.5, 58.5 29, 58.5 29 Z"
+          fill="#7DD3FC"
+          stroke="#E0F2FE"
+          strokeWidth="0.7"
+          className="wolf-tear-drop"
+        />
+      )}
+
       {/* Lágrima azul animada en triste */}
-      {visualMood === 'triste' && (
+      {reaction === 'none' && visualMood === 'triste' && (
         <path
           d="M27.8 36.8 C27.8 36.8, 25.4 40.4, 25.4 41.8 A2.4 2.4 0 0 0 30.2 41.8 C30.2 40.4, 27.8 36.8, 27.8 36.8 Z"
           fill="#60A5FA"
@@ -351,7 +498,21 @@ export const BlueWolfSvg: React.FC<BlueWolfSvgProps> = ({
 
       {/* Hocico y expresión de boca */}
       <ellipse cx="40" cy="41.5" rx="3.5" ry="2.4" fill="#0F172A" />
-      {visualMood === 'acido' ? (
+      {reaction === 'enojado' ? (
+        <path d="M34 47.4 L37 45 L40 47.4 L43 45 L46 47.4" stroke="#0F172A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      ) : reaction === 'mareado' ? (
+        <path d="M34.5 46.2 Q37.2 43.8 40 46.2 Q42.8 48.6 45.5 46.2" stroke="#0F172A" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+      ) : reaction === 'asustado' ? (
+        <ellipse cx="40" cy="46.4" rx="2.7" ry="3.2" fill="#0F172A" />
+      ) : isBarking ? (
+        <g>
+          <ellipse cx="40" cy="46.4" rx="5.2" ry="3.7" fill="#0F172A" />
+          <ellipse cx="40" cy="48.1" rx="2.9" ry="1.6" fill="#FB7185" />
+          {/* Pequeñas ondas de ladrido frente al hocico */}
+          <path d="M58 37 Q62 40 58 43" stroke="#7DD3FC" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+          <path d="M62 34.5 Q67 40 62 45.5" stroke="#BAE6FD" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.85" />
+        </g>
+      ) : visualMood === 'acido' ? (
         <path d="M35 46 Q41 44.5 45.5 46.5" stroke="#0F172A" strokeWidth="1.75" strokeLinecap="round" />
       ) : visualMood === 'triste' ? (
         <path d="M35.5 47.4 Q40 43.9 44.5 47.4" stroke="#0F172A" strokeWidth="1.75" strokeLinecap="round" fill="none" />
@@ -387,58 +548,190 @@ export const BlueWolfSvg: React.FC<BlueWolfSvgProps> = ({
           <path d="M62.8 53.8 Q64.2 52.6 66 52.9" stroke="#FFFFFF" strokeWidth="1.1" strokeLinecap="round" fill="none" />
         </g>
       )}
+
+      {/* Patita rascando la oreja izquierda */}
+      {isScratching && (
+        <g className="wolf-scratch-paw" style={{transformOrigin: '24px 50px'}}>
+          <path
+            d="M22 49 C18 44, 15 36, 17 29"
+            stroke="#2563EB"
+            strokeWidth="6.2"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <circle cx="17.5" cy="27.5" r="4.6" fill="#E0F2FE" stroke="#1E40AF" strokeWidth="1.3" />
+          <circle cx="15.8" cy="26.2" r="1" fill="#38BDF8" />
+          <circle cx="18.2" cy="25.5" r="1" fill="#38BDF8" />
+          <circle cx="19.8" cy="27.2" r="0.95" fill="#38BDF8" />
+        </g>
+      )}
+
+      {/* Patita saludando */}
+      {isWaving && (
+        <g className="wolf-wave-paw" style={{transformOrigin: '56px 54px'}}>
+          <path
+            d="M54 55 C60 51, 65 44, 66 36"
+            stroke="#2563EB"
+            strokeWidth="6.2"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <circle cx="66" cy="34.5" r="4.6" fill="#E0F2FE" stroke="#1E40AF" strokeWidth="1.3" />
+          <circle cx="64.5" cy="33" r="1" fill="#38BDF8" />
+          <circle cx="66.8" cy="32.5" r="1" fill="#38BDF8" />
+          <circle cx="68.3" cy="34.2" r="0.95" fill="#38BDF8" />
+        </g>
+      )}
     </svg>
   );
 };
 
-/** Animación de carga con Robetbot saltando + sombra elástica + enlace con el agente */
+/** Pista compacta: Robetbot corre desde la izquierda hasta encontrarse con el agente. */
+export const WolfRunToAgentTrack: React.FC<{
+  mood?: WolfMood;
+  tone?: WolfToneVisual;
+  agentAwake?: boolean;
+  adminActive?: boolean;
+  compact?: boolean;
+}> = ({
+  mood = 'feliz',
+  tone = 'equilibrado',
+  agentAwake = false,
+  adminActive = false,
+  compact = false,
+}) => (
+  <div
+    className={`relative mx-auto flex w-full max-w-[240px] flex-col items-center ${compact ? 'py-2' : 'py-3'}`}
+    aria-hidden="true"
+  >
+    <div className="relative h-[68px] w-[200px]">
+      {/* Pista base y barra de avance GPU (scaleX) */}
+      <div
+        className="absolute right-[38px] bottom-[9px] left-[22px] h-1.5 overflow-hidden rounded-full"
+        style={{backgroundColor: 'var(--border-hairline)'}}
+      >
+        <div
+          className="wolf-track-fill h-full w-full rounded-full"
+          style={{backgroundColor: 'var(--accent)'}}
+        />
+      </div>
+
+      {/* Robetbot corriendo con nubecitas de polvo */}
+      <div className="wolf-run-across absolute bottom-[6px] left-0 flex items-end">
+        <span
+          className="wolf-dust absolute bottom-[6px] -left-2 h-2 w-2 rounded-full"
+          style={{backgroundColor: 'var(--accent)', opacity: 0.45}}
+        />
+        <span
+          className="wolf-dust-2 absolute bottom-[12px] -left-3 h-1.5 w-1.5 rounded-full"
+          style={{backgroundColor: 'var(--accent)', opacity: 0.35}}
+        />
+        <div className="relative flex flex-col items-center">
+          <BlueWolfSvg
+            running
+            tone={tone}
+            mood={mood}
+            adminActive={adminActive}
+            size={compact ? 48 : 54}
+          />
+          <span
+            className="wolf-shadow-pulse -mt-1.5 h-1.5 w-9 rounded-full"
+            style={{backgroundColor: 'var(--accent)'}}
+          />
+        </div>
+      </div>
+
+      {/* Agente esperando la llegada */}
+      <div className="wolf-agent-greet absolute right-0 bottom-[7px] flex flex-col items-center">
+        <SleepingAgentMascot awake={agentAwake} size={compact ? 32 : 36} />
+        <span
+          className="mt-1 h-1.5 w-6 rounded-full opacity-25"
+          style={{backgroundColor: 'var(--accent)'}}
+        />
+      </div>
+    </div>
+  </div>
+);
+
+/** Animación de carga con Robetbot corriendo hacia el agente antes de abrir la herramienta */
 export const BlueWolfLoader: React.FC<{label?: string; mood?: WolfMood}> = ({
   label = 'Cargando herramienta…',
   mood = 'feliz',
 }) => (
   <div
-    className="mx-auto flex min-h-[42vh] w-full max-w-6xl flex-col items-center justify-center gap-3.5 px-4 py-12 text-center"
+    className="b3-app-enter mx-auto flex min-h-[42vh] w-full max-w-6xl flex-col items-center justify-center gap-3 px-4 py-12 text-center"
     role="status"
     aria-live="polite"
   >
-    <div className="flex items-center gap-3">
-      <div className="relative flex flex-col items-center">
-        <BlueWolfSvg loading mood={mood} size={66} />
-        <span
-          aria-hidden="true"
-          className="wolf-shadow-pulse -mt-1 h-2 w-11 rounded-full"
-          style={{backgroundColor: 'var(--accent)'}}
-        />
-      </div>
-
-      <div className="flex items-center gap-1.5" aria-hidden="true">
-        <span
-          className="wolf-link-dot h-1.5 w-1.5 rounded-full"
-          style={{backgroundColor: 'var(--accent)'}}
-        />
-        <span
-          className="wolf-link-dot h-1.5 w-1.5 rounded-full"
-          style={{backgroundColor: 'var(--accent)', animationDelay: '0.2s'}}
-        />
-        <span
-          className="wolf-link-dot h-1.5 w-1.5 rounded-full"
-          style={{backgroundColor: 'var(--accent)', animationDelay: '0.4s'}}
-        />
-      </div>
-
-      <div className="flex flex-col items-center">
-        <SleepingAgentMascot awake={false} size={36} className="opacity-85" />
-        <span className="mt-1 h-2 w-6" aria-hidden="true" />
-      </div>
-    </div>
+    <WolfRunToAgentTrack mood={mood} />
 
     <div className="space-y-1">
       <p className="text-sm font-semibold" style={{color: 'var(--text-primary)'}}>
         {label}
       </p>
       <p className="text-xs" style={{color: 'var(--text-muted)'}}>
-        Robetbot está preparando tu espacio sin conexión…
+        Robetbot va corriendo hacia el agente para abrir tu espacio…
       </p>
     </div>
   </div>
 );
+
+/** Franja no bloqueante al entrar o cambiar de vista: el lobo corre hacia el agente y desaparece. */
+export const WolfNavRunner: React.FC<{
+  runKey: number;
+  mood?: WolfMood;
+  agentAwake?: boolean;
+}> = ({runKey, mood = 'feliz', agentAwake = false}) => {
+  const [visibleKey, setVisibleKey] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    if (runKey <= 0) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    setVisibleKey(runKey);
+    const id = window.setTimeout(() => {
+      setVisibleKey((curr) => (curr === runKey ? null : curr));
+    }, 820);
+    return () => window.clearTimeout(id);
+  }, [runKey]);
+
+  if (visibleKey === null) return null;
+
+  return (
+    <div
+      key={visibleKey}
+      aria-hidden="true"
+      className="wolf-nav-strip pointer-events-none fixed top-[60px] right-0 left-0 z-30 flex justify-center px-4"
+    >
+      <div
+        className="relative flex h-9 w-[200px] items-center rounded-full border px-2 shadow-sm"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-hairline)',
+          ['--wolf-run-dist' as string]: '134px',
+        }}
+      >
+        <div
+          className="absolute right-8 left-4 h-[3px] overflow-hidden rounded-full"
+          style={{backgroundColor: 'var(--border-hairline)'}}
+        >
+          <div
+            className="wolf-nav-bar h-full w-full rounded-full"
+            style={{backgroundColor: 'var(--accent)'}}
+          />
+        </div>
+        <div className="wolf-nav-runner relative z-10 flex items-center">
+          <BlueWolfSvg running mood={mood} size={26} />
+        </div>
+        <div className="wolf-nav-agent absolute right-2 z-10 flex items-center">
+          <SleepingAgentMascot awake={agentAwake} size={20} />
+        </div>
+      </div>
+    </div>
+  );
+};
+

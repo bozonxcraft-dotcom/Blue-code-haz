@@ -26,7 +26,6 @@ const PART_CODE: Record<Part3DId, number> = {
   aleron: 4,
 };
 
-export const MAX_OBJ_FILE_BYTES = 8 * 1024 * 1024;
 export const MAX_OBJ_SEGMENTS = 250_000;
 
 export interface Geometry3D {

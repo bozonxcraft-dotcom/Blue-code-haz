@@ -132,11 +132,11 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({
           </p>
         </article>
 
-        {/* Espacio localStorage */}
+        {/* Espacio guardado local */}
         <article className="calm-surface rounded-3xl p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold" style={{color: 'var(--text-muted)'}}>
-              Espacio en localStorage
+              Espacio en {storageInfo.engine === 'indexedDB' ? 'IndexedDB' : 'localStorage'}
             </span>
             <HardDrive className="h-4 w-4 shrink-0" style={{color: 'var(--accent-text)'}} aria-hidden="true" />
           </div>
@@ -146,7 +146,7 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({
           <div
             className="mt-2 h-2 w-full overflow-hidden rounded-full"
             role="progressbar"
-            aria-label="Porcentaje usado en localStorage"
+            aria-label={`Porcentaje usado en ${storageInfo.engine === 'indexedDB' ? 'IndexedDB' : 'localStorage'}`}
             aria-valuenow={storageInfo.percent}
             aria-valuemin={0}
             aria-valuemax={100}
@@ -162,7 +162,7 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({
             />
           </div>
           <p className="mt-1 text-xs" style={{color: 'var(--text-secondary)'}}>
-            {storageInfo.percent}% de ~5 MB estimados
+            {storageInfo.percent}% de ~{Math.round(storageInfo.quotaBytes / (1024 * 1024))} MB de referencia
           </p>
         </article>
 

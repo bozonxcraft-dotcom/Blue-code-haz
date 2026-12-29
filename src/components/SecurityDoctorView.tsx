@@ -20,9 +20,11 @@ const FileRiskInspectorPanel = lazy(() =>
 const BINARY_MEDIA_EXT_RE = /\.(pdf|gif|png|jpe?g|webp|bmp|tiff?|ico)$/i;
 import {ToolCosmicIcon} from './ToolCosmicIcon';
 import type {AdaptiveLevel} from '../lib/adaptive';
+import {formatLimitMb, getTextLimits, readFileTextInChunks} from '../lib/chunkedText';
 import {getDoctorGuidanceConfig} from '../lib/curriculum';
 import {
   classifyFileName,
+  isOtherArchiveName,
   readEntryText,
   readZipFile,
 } from '../lib/myFiles';
@@ -44,7 +46,10 @@ import {
 } from '../lib/storage';
 import {SecurityPluginGuide} from './SecurityPluginGuide';
 import {SecurityRolesPanel} from './SecurityRolesPanel';
+import {TaskProgressBar, type WorkerTaskProgress} from './TaskProgressBar';
 import {TermLink} from './TermModal';
+import {isAbortError, runWorkerTask} from '../lib/workerRunner';
+import type {DoctorWorkerPayload} from '../workers/doctor.worker';
 
 interface SecurityDoctorViewProps {
   state: DoctorState;
@@ -55,7 +60,7 @@ interface SecurityDoctorViewProps {
   level?: AdaptiveLevel;
 }
 
-const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB local cap for snappy parsing
+// Límite adaptativo en SecurityDoctorView vía getTextLimits().doctorMaxBytes (6 MB escritorio / 3 MB móvil)
 
 const SAMPLE_CODE = `<form action="http://mi-tienda.com/login">
   <input type="text" name="password" placeholder="Tu clave">
@@ -167,6 +172,20 @@ export const SecurityDoctorView: React.FC<SecurityDoctorViewProps> = ({
   const [examplesOpen, setExamplesOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'analyze' | 'findings' | 'binary' | 'roles'>('analyze');
   const [binaryReport, setBinaryReport] = useState<FileRiskReport | null>(null);
+  const [workerTask, setWorkerTask] = useState<WorkerTaskProgress | null>(null);
+  const taskAbortRef = useRef<AbortController | null>(null);
+
+  const cancelActiveTask = () => {
+    taskAbortRef.current?.abort();
+    taskAbortRef.current = null;
+    setWorkerTask(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      taskAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!examplesOpen) return;
@@ -226,17 +245,67 @@ export const SecurityDoctorView: React.FC<SecurityDoctorViewProps> = ({
     });
   };
 
-  const handleScan = () => {
+  const startWorkerAnalysis = async (
+    payload: DoctorWorkerPayload,
+    fallback: () => DoctorReport,
+    signal: AbortSignal,
+    baseProgress = 10,
+    initialLabel = 'Analizando código en segundo plano...',
+  ): Promise<DoctorReport> => {
+    setWorkerTask({label: initialLabel, progress: baseProgress});
+    return runWorkerTask<DoctorWorkerPayload, DoctorReport>({
+      createWorker: () =>
+        new Worker(new URL('../workers/doctor.worker.ts', import.meta.url), {
+          type: 'module',
+        }),
+      payload,
+      signal,
+      fallback,
+      onProgress: (pct, label) => {
+        const mapped = Math.round(baseProgress + ((100 - baseProgress) * pct) / 100);
+        setWorkerTask({
+          label: label ?? initialLabel,
+          progress: Math.min(99, mapped),
+        });
+      },
+    });
+  };
+
+  const handleScan = async () => {
     if (!state.code.trim()) {
       setUploadNotice({type: 'error', text: 'Pega tu código o sube un archivo antes de revisar.'});
       window.setTimeout(() => setUploadNotice(null), 3000);
       return;
     }
 
-    const result = analyzeProjectCode(state.code);
-    const label = state.projectName.trim() || 'Mi proyecto';
+    cancelActiveTask();
+    const controller = new AbortController();
+    taskAbortRef.current = controller;
     setUploadNotice(null);
-    commitReport(result, label);
+
+    try {
+      const result = await startWorkerAnalysis(
+        {mode: 'single', code: state.code},
+        () => analyzeProjectCode(state.code),
+        controller.signal,
+        15,
+        'Analizando código en segundo plano...',
+      );
+      if (controller.signal.aborted) return;
+      const label = state.projectName.trim() || 'Mi proyecto';
+      commitReport(result, label);
+    } catch (err) {
+      if (isAbortError(err)) {
+        setUploadNotice({type: 'error', text: 'Revisión cancelada.'});
+      } else {
+        setUploadNotice({type: 'error', text: 'No se pudo analizar el código.'});
+      }
+    } finally {
+      if (taskAbortRef.current === controller) {
+        taskAbortRef.current = null;
+        setWorkerTask(null);
+      }
+    }
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -257,18 +326,35 @@ export const SecurityDoctorView: React.FC<SecurityDoctorViewProps> = ({
       return;
     }
 
-    // Analizar paquetes .zip completos sin descomprimirlos afuera
-    if (info.kind === 'zip') {
+    // Analizar paquetes .zip, .rar, .7z y .tar sin descomprimirlos afuera
+    const isOtherArchive = isOtherArchiveName(file.name);
+    if (info.kind === 'zip' || isOtherArchive) {
+      cancelActiveTask();
+      const controller = new AbortController();
+      taskAbortRef.current = controller;
       setUploadNotice({type: 'ok', text: `Revisando "${file.name}" localmente (APIs, malware oculto y ejecutables)...`});
+      setWorkerTask({label: `Leyendo índice de ${file.name}...`, progress: 8});
       try {
-        const zipRes = await readZipFile(file);
-        const codeEntries = zipRes.entries.filter((entry) => entry.kind === 'code');
+        const zipRes = isOtherArchive
+          ? await (await import('../lib/archiveReader')).readOtherArchiveFile(file)
+          : await readZipFile(file);
+        if (controller.signal.aborted) return;
+        const codeEntries = zipRes.entries.filter((entry) => entry.kind === 'code').slice(0, 120);
         const blockedFiles = zipRes.entries
           .filter((entry) => entry.kind === 'dangerous')
           .map((entry) => entry.path);
 
         const readableFiles: Array<{path: string; content: string}> = [];
-        for (const entry of codeEntries.slice(0, 120)) {
+        const total = Math.max(1, codeEntries.length);
+        for (let i = 0; i < codeEntries.length; i += 1) {
+          if (controller.signal.aborted) {
+            throw Object.assign(new Error('Cancelado'), {name: 'AbortError'});
+          }
+          const entry = codeEntries[i];
+          setWorkerTask({
+            label: `Extrayendo ${i + 1}/${codeEntries.length}: ${entry.name}`,
+            progress: Math.round(12 + ((i + 1) / total) * 43),
+          });
           try {
             const {text} = await readEntryText(entry);
             readableFiles.push({path: entry.path, content: text});
@@ -277,18 +363,34 @@ export const SecurityDoctorView: React.FC<SecurityDoctorViewProps> = ({
           }
         }
 
-        const bundleReport = analyzeProjectBundle(readableFiles, blockedFiles);
+        const bundleReport = await startWorkerAnalysis(
+          {mode: 'bundle', files: readableFiles, blockedFiles},
+          () => analyzeProjectBundle(readableFiles, blockedFiles),
+          controller.signal,
+          55,
+          `Analizando ${readableFiles.length} archivos en segundo plano...`,
+        );
+        if (controller.signal.aborted) return;
         const warningTail = zipRes.warnings.length > 0 ? ` ${zipRes.warnings[0]}` : '';
         setUploadNotice({
           type: bundleReport.redCount > 0 ? 'error' : 'ok',
           text: `Paquete "${file.name}" analizado: ${readableFiles.length} archivos revisados, ${blockedFiles.length} ejecutables bloqueados y ${bundleReport.apiInventory.length} APIs detectadas.${warningTail}`,
         });
         commitReport(bundleReport, file.name);
-      } catch {
-        setUploadNotice({
-          type: 'error',
-          text: `No se pudo leer "${file.name}". Puede estar dañado o cifrado con contraseña.`,
-        });
+      } catch (err) {
+        if (isAbortError(err)) {
+          setUploadNotice({type: 'error', text: `Revisión de "${file.name}" cancelada.`});
+        } else {
+          setUploadNotice({
+            type: 'error',
+            text: `No se pudo leer "${file.name}". Puede estar dañado o cifrado con contraseña.`,
+          });
+        }
+      } finally {
+        if (taskAbortRef.current === controller) {
+          taskAbortRef.current = null;
+          setWorkerTask(null);
+        }
       }
       return;
     }
@@ -311,24 +413,55 @@ export const SecurityDoctorView: React.FC<SecurityDoctorViewProps> = ({
       return;
     }
 
-    if (file.size > MAX_UPLOAD_BYTES) {
+    const textLimits = getTextLimits();
+    if (file.size > textLimits.doctorMaxBytes) {
       setUploadNotice({
         type: 'error',
-        text: 'El archivo pesa más de 2 MB. Sube un archivo de código más pequeño o en .zip.',
+        text: `El archivo pesa más de ${formatLimitMb(textLimits.doctorMaxBytes)} (límite ${textLimits.isMobile ? 'móvil' : 'escritorio'}). Sube un archivo de código más pequeño o en .zip.`,
       });
       return;
     }
 
+    cancelActiveTask();
+    const controller = new AbortController();
+    taskAbortRef.current = controller;
+    setWorkerTask({label: `Leyendo ${file.name}...`, progress: 5});
+
     try {
-      const content = await file.text();
-      const singleReport = analyzeProjectCode(content, file.name);
+      const {text: content} = await readFileTextInChunks(file, {
+        maxBytes: textLimits.doctorMaxBytes,
+        signal: controller.signal,
+        onProgress: (done, total) => {
+          setWorkerTask({
+            label: `Leyendo ${file.name}...`,
+            progress: Math.round(5 + (done / Math.max(1, total)) * 45),
+          });
+        },
+      });
+      const singleReport = await startWorkerAnalysis(
+        {mode: 'single', code: content, fileName: file.name},
+        () => analyzeProjectCode(content, file.name),
+        controller.signal,
+        50,
+        `Analizando ${file.name} en segundo plano...`,
+      );
+      if (controller.signal.aborted) return;
       setUploadNotice({
         type: singleReport.redCount > 0 ? 'error' : 'ok',
         text: `Archivo "${file.name}" revisado: ${singleReport.apiInventory.length} APIs detectadas y ${singleReport.totalIssues} hallazgos.`,
       });
       commitReport(singleReport, file.name, content);
-    } catch {
-      setUploadNotice({type: 'error', text: 'No se pudo leer el archivo. Prueba con HTML, CSS, JS, Python, PHP o .zip.'});
+    } catch (err) {
+      if (isAbortError(err)) {
+        setUploadNotice({type: 'error', text: `Revisión de "${file.name}" cancelada.`});
+      } else {
+        setUploadNotice({type: 'error', text: 'No se pudo leer el archivo. Prueba con HTML, CSS, JS, Python, PHP o .zip.'});
+      }
+    } finally {
+      if (taskAbortRef.current === controller) {
+        taskAbortRef.current = null;
+        setWorkerTask(null);
+      }
     }
   };
 
@@ -597,7 +730,7 @@ export const SecurityDoctorView: React.FC<SecurityDoctorViewProps> = ({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".html,.htm,.css,.js,.mjs,.cjs,.jsx,.ts,.tsx,.json,.py,.php,.sh,.xml,.yaml,.yml,.sql,.txt,.env,.zip,.pdf,.gif,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.ico,.exe,.apk,.bat,.cmd,.msi,.ps1,.vbs"
+            accept=".html,.htm,.css,.js,.mjs,.cjs,.jsx,.ts,.tsx,.json,.py,.php,.sh,.xml,.yaml,.yml,.sql,.txt,.env,.zip,.rar,.7z,.tar,.tgz,.tbz2,.txz,.gz,.bz2,.xz,.pdf,.gif,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.ico,.exe,.apk,.bat,.cmd,.msi,.ps1,.vbs"
             onChange={handleFileUpload}
             className="hidden"
             aria-label="Subir archivo o paquete .zip para revisar"
@@ -653,6 +786,8 @@ export const SecurityDoctorView: React.FC<SecurityDoctorViewProps> = ({
           />
         </div>
 
+        <TaskProgressBar task={workerTask} onCancel={cancelActiveTask} className="mt-3" />
+
         {uploadNotice && (
           <p
             role="status"
@@ -669,12 +804,13 @@ export const SecurityDoctorView: React.FC<SecurityDoctorViewProps> = ({
 
         <button
           type="button"
-          onClick={handleScan}
-          className="mt-5 flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-2xl px-6 text-base font-bold text-white transition-opacity hover:opacity-95 sm:text-lg"
+          onClick={() => void handleScan()}
+          disabled={Boolean(workerTask)}
+          className="mt-5 flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-2xl px-6 text-base font-bold text-white transition-opacity hover:opacity-95 disabled:opacity-60 sm:text-lg"
           style={{backgroundColor: 'var(--accent)'}}
         >
           <ShieldCheck className="h-6 w-6 shrink-0" aria-hidden="true" />
-          Revisar mi proyecto
+          {workerTask ? 'Analizando...' : 'Revisar mi proyecto'}
         </button>
 
         <p className="mt-4 text-center text-xs leading-relaxed" style={{color: 'var(--text-muted)'}}>

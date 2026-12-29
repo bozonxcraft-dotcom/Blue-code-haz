@@ -5,6 +5,12 @@ import {
 } from './adaptive';
 import {DEFAULT_CONTAINMENT_STATE, type ContainmentState} from './containment';
 import {DEFAULT_LEARNING_STATE, type LearningState} from './learning';
+import {
+  getCachedStorageUsage,
+  getLocalItem,
+  getStorageEngine,
+  setLocalItem,
+} from './localDb';
 import type {LegalCountryCode} from './legalDoctor';
 import {DEFAULT_TOOLBOX_STATE, type ToolboxState} from './toolbox';
 import {
@@ -208,7 +214,8 @@ export const DEFAULT_LEGAL_STATE: LegalDoctorState = {
 export type StorageWarningKind = 'near' | 'full';
 type StorageWarningListener = (kind: StorageWarningKind, usedPercent: number) => void;
 
-const STORAGE_QUOTA_BYTES = 5 * 1024 * 1024; // 5 MB conservative browser localStorage cap
+const STORAGE_QUOTA_BYTES = 5 * 1024 * 1024; // 5 MB fallback localStorage cap
+const IDB_SOFT_REF_BYTES = 50 * 1024 * 1024; // 50 MB visual reference for IndexedDB
 const storageListeners = new Set<StorageWarningListener>();
 let lastEmittedKind: StorageWarningKind | null = null;
 
@@ -225,25 +232,25 @@ function emitStorageWarning(kind: StorageWarningKind, usedPercent: number): void
   storageListeners.forEach((fn) => fn(kind, usedPercent));
 }
 
-export function estimateLocalStorageUsage(): {usedBytes: number; percent: number} {
+export function estimateLocalStorageUsage(): {
+  usedBytes: number;
+  percent: number;
+  engine: 'indexedDB' | 'localStorage';
+  quotaBytes: number;
+} {
   try {
-    let total = 0;
-    for (let i = 0; i < localStorage.length; i += 1) {
-      const k = localStorage.key(i);
-      if (!k) continue;
-      const v = localStorage.getItem(k) ?? '';
-      total += (k.length + v.length) * 2; // UTF-16 code units
-    }
-    const percent = Math.min(100, Math.round((total / STORAGE_QUOTA_BYTES) * 100));
-    return {usedBytes: total, percent};
+    const info = getCachedStorageUsage();
+    const quotaBytes = info.engine === 'indexedDB' ? IDB_SOFT_REF_BYTES : STORAGE_QUOTA_BYTES;
+    const percent = Math.min(100, Math.round((info.usedBytes / quotaBytes) * 100));
+    return {usedBytes: info.usedBytes, percent, engine: info.engine, quotaBytes};
   } catch {
-    return {usedBytes: 0, percent: 0};
+    return {usedBytes: 0, percent: 0, engine: getStorageEngine(), quotaBytes: STORAGE_QUOTA_BYTES};
   }
 }
 
 export function readStorage<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = getLocalItem(key);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<T>;
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && typeof fallback === 'object') {
@@ -257,7 +264,11 @@ export function readStorage<T>(key: string, fallback: T): T {
 
 export function writeStorage<T>(key: string, value: T): boolean {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    const ok = setLocalItem(key, JSON.stringify(value));
+    if (!ok) {
+      emitStorageWarning('full', 100);
+      return false;
+    }
     const {percent} = estimateLocalStorageUsage();
     if (percent >= 80) {
       emitStorageWarning('near', percent);
@@ -281,7 +292,7 @@ export function writeStorage<T>(key: string, value: T): boolean {
 
 export function loadTheme(): ThemeMode {
   try {
-    const saved = localStorage.getItem(KEYS.theme);
+    const saved = getLocalItem(KEYS.theme);
     if (saved === 'light' || saved === 'dark') return saved;
     if (window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
   } catch {
@@ -292,7 +303,7 @@ export function loadTheme(): ThemeMode {
 
 export function saveTheme(theme: ThemeMode): void {
   try {
-    localStorage.setItem(KEYS.theme, theme);
+    setLocalItem(KEYS.theme, theme);
   } catch {
     // Ignore storage quota errors
   }

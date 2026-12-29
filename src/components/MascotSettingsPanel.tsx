@@ -24,7 +24,7 @@ import {
   type WolfSafeSpot,
   type WolfTone,
 } from '../lib/wolfMascot';
-import {BlueWolfSvg} from './BlueWolfAvatar';
+import {BlueWolfSvg, WolfRunToAgentTrack} from './BlueWolfAvatar';
 import {SleepingAgentMascot} from './SleepingAgentBadge';
 
 interface MascotSettingsPanelProps {
@@ -252,6 +252,28 @@ export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
         </div>
       </div>
 
+      {previewLoading && (
+        <div
+          className="b3-popover-in border px-4 py-3 text-center"
+          style={{
+            backgroundColor: 'var(--bg-subtle)',
+            borderColor: 'var(--border-hairline)',
+            borderRadius: 'var(--radius-btn)',
+          }}
+        >
+          <WolfRunToAgentTrack
+            mood={activePreviewMood}
+            tone={state.tone}
+            agentAwake={agentAwake}
+            adminActive={adminActive}
+            compact
+          />
+          <p className="mt-1 text-xs" style={{color: 'var(--text-secondary)'}}>
+            Así corre Robetbot hacia Blogguer últimax cuando una herramienta está cargando.
+          </p>
+        </div>
+      )}
+
       {/* Perfil (él / ella) */}
       <div className="space-y-2.5">
         <p className="text-xs font-semibold uppercase tracking-wide" style={{color: 'var(--text-muted)'}}>
@@ -269,7 +291,7 @@ export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleGender(opt.id)}
-                className="flex min-h-[56px] flex-col items-center justify-center border px-3 py-2 text-center transition-colors"
+                className="b3-tab-btn flex min-h-[56px] flex-col items-center justify-center border px-3 py-2 text-center"
                 style={{
                   backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-subtle)',
                   borderColor: active ? 'var(--accent)' : 'var(--border-hairline)',
@@ -302,7 +324,7 @@ export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleTone(t)}
-                className={`min-h-[44px] border px-3 text-xs font-semibold transition-colors sm:text-sm ${
+                className={`b3-tab-btn min-h-[44px] border px-3 text-xs font-semibold sm:text-sm ${
                   active ? 'text-white' : ''
                 }`}
                 style={{
@@ -408,7 +430,7 @@ export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setPreviewMood(m.id)}
-                className="flex min-h-[44px] items-center justify-center border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors hover:border-[var(--border-strong)] sm:text-sm"
+                className="b3-tab-btn flex min-h-[44px] items-center justify-center border px-2.5 text-xs font-semibold whitespace-nowrap hover:border-[var(--border-strong)] sm:text-sm"
                 style={{
                   backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-subtle)',
                   borderColor: active ? 'var(--accent)' : 'var(--border-hairline)',
@@ -448,7 +470,7 @@ export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleMoveToSpot(spot)}
-                className="flex min-h-[44px] items-center justify-center gap-1.5 border px-3 text-xs font-semibold whitespace-nowrap transition-colors hover:border-[var(--border-strong)] sm:text-sm"
+                className="b3-tab-btn flex min-h-[44px] items-center justify-center gap-1.5 border px-3 text-xs font-semibold whitespace-nowrap hover:border-[var(--border-strong)] sm:text-sm"
                 style={{
                   backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-subtle)',
                   borderColor: active ? 'var(--accent)' : 'var(--border-hairline)',
@@ -534,8 +556,9 @@ export const MascotSettingsPanel: React.FC<MascotSettingsPanelProps> = ({
             · Expresión: {getMoodMeta(phraseCard.mood).label}
           </p>
           <p
+            key={phraseCard.text}
             aria-live="polite"
-            className="text-sm leading-relaxed"
+            className="b3-panel-in text-sm leading-relaxed"
             style={{color: 'var(--text-primary)'}}
           >
             {phraseCard.text}

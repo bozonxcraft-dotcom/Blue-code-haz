@@ -3,6 +3,8 @@
  * 100% offline con Web Audio API (sin archivos externos ni CDN).
  */
 
+import {getLocalItem, setLocalItem} from './localDb';
+
 export type AmbientPreset = 'cosmos' | 'rain' | 'focus' | 'waves';
 
 export interface AmbientPresetMeta {
@@ -68,7 +70,7 @@ function sanitizeVolume(value: unknown): number {
 
 export function loadComfortState(): ComfortState {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = getLocalItem(STORAGE_KEY);
     if (!raw) return {...DEFAULT_COMFORT_STATE};
     const parsed = JSON.parse(raw) as Partial<ComfortState>;
     return {
@@ -88,7 +90,7 @@ export function loadComfortState(): ComfortState {
 
 export function saveComfortState(state: ComfortState): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    setLocalItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Ignore storage write errors in restricted modes
   }

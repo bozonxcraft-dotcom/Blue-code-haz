@@ -1,7 +1,12 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {
+  Bot,
+  Check,
   ChevronDown,
+  Cloud,
   Download,
+  Home,
   Menu,
   Monitor,
   Moon,
@@ -42,13 +47,14 @@ export type AppView =
   | 'bolsa'
   | 'settings';
 
+export type ActiveOverlay = 'none' | 'comfort' | 'menu' | 'palette' | 'settings' | 'wolf';
+
 interface AppHeaderProps {
   activeView: AppView;
   onNavigate: (view: AppView) => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
   comfort: ComfortState;
-  onToggleComfortBar: () => void;
   onToggleSound: () => void;
   onToggleMusic: () => void;
   onSelectMusicPreset: (preset: AmbientPreset) => void;
@@ -63,7 +69,11 @@ interface AppHeaderProps {
   onInstallClick: () => void;
   desktopMode?: boolean;
   onToggleDesktopMode?: () => void;
-  onOpenCommandPalette?: () => void;
+  activeOverlay: ActiveOverlay;
+  onToggleOverlay: (overlay: Exclude<ActiveOverlay, 'none'>) => void;
+  onCloseOverlay: () => void;
+  onExportBackup?: () => void;
+  onOpenSettingsTab?: (tab: 'mascota') => void;
 }
 
 export interface MenuGroupItem {
@@ -111,7 +121,7 @@ export const MENU_GROUPS: ReadonlyArray<MenuGroup> = [
     label: 'Más',
     items: [
       {id: 'toolbox', label: 'Navaja Completa', iconId: 'toolbox', cosmicPos: '78% 28%'},
-      {id: 'files', label: 'Mis Archivos y Rendimiento', iconId: 'files', cosmicPos: '44% 62%'},
+      {id: 'files', label: 'Mis Archivos', iconId: 'files', cosmicPos: '44% 62%'},
       {id: 'settings', label: 'Ajustes'},
     ],
   },
@@ -133,17 +143,24 @@ const MenuItemIcon: React.FC<{iconId?: CosmicToolIconId; cosmicPos?: string; com
     <ToolCosmicIcon
       id={iconId}
       cosmicPos={cosmicPos}
-      sizeClass={compact ? 'h-7 w-7' : 'h-9 w-9'}
-      imgClassName={compact ? 'rounded-[6px]' : 'rounded-[7px]'}
+      sizeClass={compact ? 'h-7 w-7' : 'h-8 w-8'}
+      imgClassName={compact ? 'rounded-[6px]' : 'rounded-[8px]'}
     />
   ) : (
     <span
-      className={`flex shrink-0 items-center justify-center border ${compact ? 'h-7 w-7 rounded-[6px]' : 'h-9 w-9 rounded-[9px]'}`}
-      style={{backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--border-hairline)', color: 'var(--accent-text)'}}
+      className={`flex shrink-0 items-center justify-center border ${compact ? 'h-7 w-7 rounded-[6px]' : 'h-8 w-8 rounded-[8px]'}`}
+      style={{
+        backgroundColor: 'var(--bg-subtle)',
+        borderColor: 'var(--border-hairline)',
+        color: 'var(--accent-text)',
+      }}
     >
       <Settings className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} aria-hidden="true" />
     </span>
   );
+
+const SheetCheck: React.FC<{active: boolean}> = ({active}) =>
+  active ? <Check className="h-4 w-4 shrink-0" aria-hidden="true" /> : null;
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
   activeView,
@@ -151,7 +168,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   theme,
   onToggleTheme,
   comfort,
-  onToggleComfortBar,
   onToggleSound,
   onToggleMusic,
   onSelectMusicPreset,
@@ -166,16 +182,23 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onInstallClick,
   desktopMode = false,
   onToggleDesktopMode,
-  onOpenCommandPalette,
+  activeOverlay,
+  onToggleOverlay,
+  onCloseOverlay,
+  onExportBackup,
+  onOpenSettingsTab,
 }) => {
-  const [menuOpen, setMenuOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<MenuGroup['id'] | null>(null);
-  const [mobileOpenGroup, setMobileOpenGroup] = useState<MenuGroup['id'] | null>(
-    () => findGroupForView(activeView) ?? 'proteger',
-  );
+  const [mobileOpenGroup, setMobileOpenGroup] = useState<MenuGroup['id'] | 'all'>('all');
   const headerRef = useRef<HTMLElement | null>(null);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const comfortBtnRef = useRef<HTMLButtonElement | null>(null);
+  const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
   const groupBtnRefs = useRef<Partial<Record<MenuGroup['id'], HTMLButtonElement | null>>>({});
+
+  const menuOpen = activeOverlay === 'menu';
+  const comfortOpen = activeOverlay === 'comfort';
+  const settingsOpen = activeOverlay === 'settings';
 
   const minScale = TEXT_SCALE_STEPS[0];
   const maxScale = TEXT_SCALE_STEPS[TEXT_SCALE_STEPS.length - 1];
@@ -184,7 +207,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   const activeGroupId = findGroupForView(activeView);
 
   useEffect(() => {
-    if (!menuOpen && !openGroup) return;
+    if (!openGroup && activeOverlay === 'none') return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -192,17 +215,23 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           const prev = openGroup;
           setOpenGroup(null);
           groupBtnRefs.current[prev]?.focus();
+          return;
         }
         if (menuOpen) {
-          setMenuOpen(false);
+          onCloseOverlay();
           menuBtnRef.current?.focus();
+        } else if (comfortOpen) {
+          onCloseOverlay();
+          comfortBtnRef.current?.focus();
+        } else if (settingsOpen) {
+          onCloseOverlay();
+          settingsBtnRef.current?.focus();
         }
       }
     };
 
     const handlePointerDown = (e: MouseEvent | TouchEvent) => {
-      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
+      if (openGroup && headerRef.current && !headerRef.current.contains(e.target as Node)) {
         setOpenGroup(null);
       }
     };
@@ -215,413 +244,369 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('touchstart', handlePointerDown);
     };
-  }, [menuOpen, openGroup]);
+  }, [activeOverlay, comfortOpen, menuOpen, onCloseOverlay, openGroup, settingsOpen]);
 
   const handleSelect = (view: AppView) => {
-    setMenuOpen(false);
     setOpenGroup(null);
-    const nextGroup = findGroupForView(view);
-    if (nextGroup) setMobileOpenGroup(nextGroup);
+    onCloseOverlay();
     onNavigate(view);
   };
 
-  return (
-    <header
-      ref={headerRef}
-      className="sticky top-0 z-30 border-b"
-      style={{
-        backgroundColor: 'var(--bg-canvas)',
-        borderColor: 'var(--border-hairline)',
-      }}
-    >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <button
-          type="button"
-          onClick={() => handleSelect('home')}
-          className="flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-xl pr-2 text-left transition-opacity hover:opacity-85 whitespace-nowrap"
-          aria-label="Blue Codet, ir al inicio"
+  const renderBackdrop = (
+    id: string,
+    title: string,
+    closeAria: string,
+    onCloseFocus: () => void,
+    body: React.ReactNode,
+    footer?: React.ReactNode,
+  ) => {
+    if (typeof document === 'undefined') return null;
+    return createPortal(
+      <div
+        className="bc-glass-backdrop bc-fade-in"
+        role="presentation"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) {
+            onCloseOverlay();
+            onCloseFocus();
+          }
+        }}
+      >
+        <div
+          id={id}
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          className="bc-glass-sheet bc-sheet-in"
         >
-          <span className="cosmic-brand-mark" aria-hidden="true">
-            <svg
-              width="30"
-              height="30"
-              viewBox="0 0 32 32"
-              aria-hidden="true"
-              className="shrink-0"
+          <div className="bc-sheet-handle" aria-hidden="true" />
+          <div className="bc-sheet-header">
+            <h2 className="text-base font-bold tracking-tight" style={{color: 'var(--text-primary)'}}>
+              {title}
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                onCloseOverlay();
+                onCloseFocus();
+              }}
+              aria-label={closeAria}
+              className="bc-icon-btn"
             >
-              <path
-                d="M12.5 11.5 L8 16 L12.5 20.5"
-                fill="none"
-                stroke="#FFFFFF"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M19.5 11.5 L24 16 L19.5 20.5"
-                fill="none"
-                stroke="#FFFFFF"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <line
-                x1="17.2"
-                y1="10.5"
-                x2="14.8"
-                y2="21.5"
-                stroke="#C6DEFF"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
-          </span>
-          <span
-            className="text-lg font-bold tracking-tight whitespace-nowrap"
-            style={{color: 'var(--text-primary)'}}
-          >
-            Blue Codet
-          </span>
-        </button>
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="bc-sheet-body">{body}</div>
+          {footer && <div className="bc-sheet-footer">{footer}</div>}
+        </div>
+      </div>,
+      document.body,
+    );
+  };
 
-        <nav
-          aria-label="Herramientas"
-          className={`hidden items-center md:flex md:gap-4 ${desktopMode ? 'lg:gap-6' : 'lg:hidden'}`}
-        >
+  return (
+    <>
+      <header
+        ref={headerRef}
+        className="bc-glass-header sticky top-0 z-30 border-b"
+      >
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <button
             type="button"
             onClick={() => handleSelect('home')}
-            aria-current={activeView === 'home' ? 'page' : undefined}
-            className="relative min-h-[44px] shrink-0 px-0.5 text-sm font-medium whitespace-nowrap transition-colors"
-            style={{
-              color: activeView === 'home' ? 'var(--accent-text)' : 'var(--text-secondary)',
-            }}
+            className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl pr-2 text-left transition-opacity hover:opacity-85 whitespace-nowrap"
+            aria-label="Blue Codet, ir al inicio"
           >
-            Inicio
-            {activeView === 'home' && (
-              <span
+            <span className="cosmic-brand-mark" aria-hidden="true">
+              <svg
+                width="30"
+                height="30"
+                viewBox="0 0 32 32"
                 aria-hidden="true"
-                className="absolute right-0 bottom-1.5 left-0 h-0.5 rounded-full"
-                style={{backgroundColor: 'var(--accent)'}}
-              />
-            )}
+                className="shrink-0"
+              >
+                <path
+                  d="M12.5 11.5 L8 16 L12.5 20.5"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M19.5 11.5 L24 16 L19.5 20.5"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <line
+                  x1="17.2"
+                  y1="10.5"
+                  x2="14.8"
+                  y2="21.5"
+                  stroke="#C6DEFF"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </span>
+            <span
+              className="text-lg font-bold tracking-tight whitespace-nowrap"
+              style={{color: 'var(--text-primary)'}}
+            >
+              Blue Codet
+            </span>
           </button>
 
-          {MENU_GROUPS.map((group) => {
-            const isOpen = openGroup === group.id;
-            const isGroupActive = activeGroupId === group.id;
-            return (
-              <div key={group.id} className="relative">
-                <button
-                  ref={(el) => {
-                    groupBtnRefs.current[group.id] = el;
-                  }}
-                  type="button"
-                  onClick={() => setOpenGroup((prev) => (prev === group.id ? null : group.id))}
-                  aria-expanded={isOpen}
-                  aria-haspopup="menu"
-                  aria-controls={`menu-grupo-${group.id}`}
-                  className="relative flex min-h-[44px] shrink-0 items-center gap-1 px-0.5 text-sm font-medium whitespace-nowrap transition-colors"
-                  style={{
-                    color: isGroupActive || isOpen ? 'var(--accent-text)' : 'var(--text-secondary)',
-                  }}
-                >
-                  <span>{group.label}</span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-                    aria-hidden="true"
-                  />
-                  {isGroupActive && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute right-0 bottom-1.5 left-0 h-0.5 rounded-full"
-                      style={{backgroundColor: 'var(--accent)'}}
-                    />
-                  )}
-                </button>
-
-                {isOpen && (
-                  <div
-                    id={`menu-grupo-${group.id}`}
-                    role="menu"
-                    aria-label={`Opciones de ${group.label}`}
-                    className="calm-surface absolute top-full left-0 z-40 mt-2 w-72 rounded-2xl p-2 shadow-lg"
-                  >
-                    {group.items.map(({id, label, iconId, cosmicPos}) => {
-                      const isActive = activeView === id;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => handleSelect(id)}
-                          className="group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-[var(--bg-subtle)]"
-                          style={{
-                            backgroundColor: isActive ? 'var(--accent-soft)' : 'transparent',
-                            color: isActive ? 'var(--accent-text)' : 'var(--text-primary)',
-                          }}
-                        >
-                          <MenuItemIcon iconId={iconId} cosmicPos={cosmicPos} />
-                          <span className="min-w-0 text-sm font-semibold">{label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </nav>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {onOpenCommandPalette && (
+          <nav
+            aria-label="Herramientas"
+            className={`hidden items-center md:flex md:gap-4 ${desktopMode ? 'lg:gap-6' : 'lg:hidden'}`}
+          >
             <button
               type="button"
-              onClick={onOpenCommandPalette}
+              onClick={() => handleSelect('home')}
+              aria-current={activeView === 'home' ? 'page' : undefined}
+              className="relative min-h-[44px] shrink-0 px-1 text-sm font-medium whitespace-nowrap transition-colors"
+              style={{
+                color: activeView === 'home' ? 'var(--accent-text)' : 'var(--text-secondary)',
+              }}
+            >
+              Inicio
+              {activeView === 'home' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-0 bottom-1.5 left-0 h-0.5 rounded-full"
+                  style={{backgroundColor: 'var(--accent)'}}
+                />
+              )}
+            </button>
+
+            {MENU_GROUPS.map((group) => {
+              const isOpen = openGroup === group.id;
+              const isGroupActive = activeGroupId === group.id;
+              return (
+                <div key={group.id} className="relative">
+                  <button
+                    ref={(el) => {
+                      groupBtnRefs.current[group.id] = el;
+                    }}
+                    type="button"
+                    onClick={() => {
+                      onCloseOverlay();
+                      setOpenGroup((prev) => (prev === group.id ? null : group.id));
+                    }}
+                    aria-expanded={isOpen}
+                    aria-haspopup="menu"
+                    aria-controls={`menu-grupo-${group.id}`}
+                    className="relative flex min-h-[44px] shrink-0 items-center gap-1 px-1 text-sm font-medium whitespace-nowrap transition-colors"
+                    style={{
+                      color: isGroupActive || isOpen ? 'var(--accent-text)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    <span>{group.label}</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
+                      aria-hidden="true"
+                    />
+                    {isGroupActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-0 bottom-1.5 left-0 h-0.5 rounded-full"
+                        style={{backgroundColor: 'var(--accent)'}}
+                      />
+                    )}
+                  </button>
+
+                  {isOpen && (
+                    <div
+                      id={`menu-grupo-${group.id}`}
+                      role="menu"
+                      aria-label={`Opciones de ${group.label}`}
+                      className="bc-glass-panel bc-sheet-in absolute top-full left-0 z-40 mt-2 w-72 p-2"
+                    >
+                      {group.items.map(({id, label, iconId, cosmicPos}) => {
+                        const isActive = activeView === id;
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleSelect(id)}
+                            className={`bc-choice-btn bc-choice-btn--left mt-1 first:mt-0 ${isActive ? 'bc-choice-btn--active' : ''}`}
+                          >
+                            <MenuItemIcon iconId={iconId} cosmicPos={cosmicPos} compact />
+                            <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                              {label}
+                            </span>
+                            <SheetCheck active={isActive} />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </nav>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setOpenGroup(null);
+                onToggleOverlay('palette');
+              }}
               aria-label="Buscar herramienta o acción rápida (Ctrl+K)"
               title="Buscar rápido (Ctrl+K)"
-              className="hidden min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border transition-colors sm:flex"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--text-primary)',
-              }}
+              aria-pressed={activeOverlay === 'palette'}
+              className={`hidden sm:inline-flex bc-icon-btn ${activeOverlay === 'palette' ? 'bc-choice-btn--active' : ''}`}
             >
               <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
-          )}
-          {showInstallButton && (
-            <button
-              type="button"
-              onClick={onInstallClick}
-              className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-white whitespace-nowrap transition-colors"
-              style={{backgroundColor: 'var(--accent)'}}
-            >
-              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Instalar</span>
-            </button>
-          )}
-          <button
-            type="button"
-            data-comfort-control="true"
-            onClick={onToggleMusic}
-            aria-pressed={comfort.musicEnabled}
-            aria-label={
-              comfort.musicEnabled
-                ? 'Apagar música ambiental'
-                : 'Activar música ambiental relajante'
-            }
-            title={comfort.musicEnabled ? 'Música ambiental activa (clic para apagar)' : 'Música ambiental sin internet'}
-            className="hidden min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-sm font-medium whitespace-nowrap transition-colors sm:flex"
-            style={{
-              backgroundColor: comfort.musicEnabled ? 'var(--accent-soft)' : 'var(--bg-surface)',
-              borderColor: comfort.musicEnabled ? 'var(--accent)' : 'var(--border-hairline)',
-              color: comfort.musicEnabled ? 'var(--accent-text)' : 'var(--text-primary)',
-            }}
-          >
-            <Music className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="hidden lg:inline">{comfort.musicEnabled ? 'Música sí' : 'Música'}</span>
-          </button>
 
-          <button
-            type="button"
-            data-comfort-control="true"
-            onClick={onToggleComfortBar}
-            aria-expanded={comfort.barOpen}
-            aria-controls="barra-comodidad"
-            aria-label={
-              comfort.barOpen ? 'Ocultar barra de comodidad' : 'Mostrar barra de comodidad'
-            }
-            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium whitespace-nowrap transition-colors"
-            style={{
-              backgroundColor: comfort.barOpen ? 'var(--accent-soft)' : 'var(--bg-surface)',
-              borderColor: comfort.barOpen ? 'var(--accent)' : 'var(--border-hairline)',
-              color: comfort.barOpen ? 'var(--accent-text)' : 'var(--text-primary)',
-            }}
-          >
-            <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">Comodidad</span>
-            <ChevronDown
-              className={`hidden h-3.5 w-3.5 shrink-0 transition-transform sm:inline ${
-                comfort.barOpen ? 'rotate-180' : ''
-              }`}
-              aria-hidden="true"
-            />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSelect('settings')}
-            aria-label="Ajustes y Administración del agente local"
-            aria-current={activeView === 'settings' ? 'page' : undefined}
-            title="Ajustes"
-            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border transition-colors"
-            style={{
-              backgroundColor: activeView === 'settings' ? 'var(--accent-soft)' : 'var(--bg-surface)',
-              borderColor: activeView === 'settings' ? 'var(--accent)' : 'var(--border-hairline)',
-              color: activeView === 'settings' ? 'var(--accent-text)' : 'var(--text-primary)',
-            }}
-          >
-            <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-          </button>
-
-          <button
-            ref={menuBtnRef}
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            aria-expanded={menuOpen}
-            aria-controls="menu-movil"
-            aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú de herramientas'}
-            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border md:hidden"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-hairline)',
-              color: 'var(--text-primary)',
-            }}
-          >
-            {menuOpen ? (
-              <X className="h-5 w-5" aria-hidden="true" />
-            ) : (
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-      </div>
-
-      {comfort.barOpen && (
-        <div
-          id="barra-comodidad"
-          role="toolbar"
-          aria-label="Barra de comodidad: brillo, sonido, música, tamaño de letra y nivel"
-          className="border-t"
-          style={{
-            backgroundColor: 'var(--bg-subtle)',
-            borderColor: 'var(--border-hairline)',
-          }}
-        >
-          <div className="mx-auto max-w-6xl space-y-2.5 px-4 py-2.5 sm:px-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-2.5">
-              <span
-                className="mr-auto hidden text-xs font-semibold sm:inline"
-                style={{color: 'var(--text-muted)'}}
+            {showInstallButton && (
+              <button
+                type="button"
+                onClick={onInstallClick}
+                className="btn-primary flex min-h-[44px] shrink-0 items-center gap-2 px-3 text-sm font-semibold whitespace-nowrap"
               >
-                Comodidad
-              </span>
+                <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Instalar</span>
+              </button>
+            )}
 
-              <div className="flex flex-1 flex-wrap items-center justify-between gap-1.5 sm:flex-none sm:justify-end sm:gap-2">
-                {/* Oscuro / Claro */}
+            <button
+              ref={comfortBtnRef}
+              type="button"
+              data-comfort-control="true"
+              onClick={() => {
+                setOpenGroup(null);
+                onToggleOverlay('comfort');
+              }}
+              aria-expanded={comfortOpen}
+              aria-controls="panel-rapido"
+              aria-label={comfortOpen ? 'Cerrar panel rápido' : 'Abrir panel rápido'}
+              className={`flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold whitespace-nowrap transition-colors ${
+                comfortOpen ? 'bc-choice-btn--active' : ''
+              }`}
+              style={
+                comfortOpen
+                  ? undefined
+                  : {
+                      backgroundColor: 'var(--bc-glass-bg-subtle)',
+                      borderColor: 'var(--bc-glass-border)',
+                      color: 'var(--text-primary)',
+                    }
+              }
+            >
+              <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Panel</span>
+            </button>
+
+            <button
+              ref={settingsBtnRef}
+              type="button"
+              onClick={() => {
+                setOpenGroup(null);
+                onToggleOverlay('settings');
+              }}
+              aria-expanded={settingsOpen}
+              aria-controls="panel-ajustes-rapidos"
+              aria-label="Abrir ajustes rápidos"
+              title="Ajustes"
+              className={`bc-icon-btn ${settingsOpen || activeView === 'settings' ? 'bc-choice-btn--active' : ''}`}
+            >
+              <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </button>
+
+            <button
+              ref={menuBtnRef}
+              type="button"
+              onClick={() => {
+                setOpenGroup(null);
+                onToggleOverlay('menu');
+              }}
+              aria-expanded={menuOpen}
+              aria-controls="menu-movil"
+              aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú de herramientas'}
+              className={`bc-icon-btn md:hidden ${menuOpen ? 'bc-choice-btn--active' : ''}`}
+            >
+              {menuOpen ? (
+                <X className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* PANEL RÁPIDO (vidrio, 2 columnas parejas >=44px, hoja inferior <=85dvh en celular) */}
+      {comfortOpen &&
+        renderBackdrop(
+          'panel-rapido',
+          'Panel rápido',
+          'Cerrar panel rápido',
+          () => comfortBtnRef.current?.focus(),
+          <>
+            <section aria-label="Apariencia y controles rápidos" className="space-y-2">
+              <p className="bc-section-label">Apariencia y sonido</p>
+              <div className="bc-grid-2">
                 <button
                   type="button"
                   data-comfort-control="true"
                   onClick={onToggleTheme}
                   aria-pressed={theme === 'dark'}
-                  aria-label={
-                    theme === 'dark' ? 'Cambiar a modo claro brillante' : 'Cambiar a modo oscuro'
-                  }
-                  className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors"
-                  style={{
-                    backgroundColor:
-                      theme === 'dark' ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                    borderColor:
-                      theme === 'dark' ? 'var(--accent)' : 'var(--border-hairline)',
-                    color: theme === 'dark' ? 'var(--accent-text)' : 'var(--text-primary)',
-                  }}
+                  className={`bc-choice-btn ${theme === 'dark' ? 'bc-choice-btn--active' : ''}`}
                 >
+                  <SheetCheck active={theme === 'dark'} />
                   {theme === 'dark' ? (
-                    <>
-                      <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>Oscuro</span>
-                    </>
+                    <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   ) : (
-                    <>
-                      <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>Claro</span>
-                    </>
+                    <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
                   )}
+                  <span>{theme === 'dark' ? 'Oscuro' : 'Claro'}</span>
                 </button>
 
-                {/* Sonido de clics suaves */}
                 <button
                   type="button"
                   data-comfort-control="true"
                   onClick={onToggleSound}
                   aria-pressed={comfort.soundEnabled}
-                  aria-label={
-                    comfort.soundEnabled
-                      ? 'Silenciar sonidos de la app'
-                      : 'Activar sonidos suaves'
-                  }
-                  className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors"
-                  style={{
-                    backgroundColor: comfort.soundEnabled
-                      ? 'var(--accent-soft)'
-                      : 'var(--bg-surface)',
-                    borderColor: comfort.soundEnabled
-                      ? 'var(--accent)'
-                      : 'var(--border-hairline)',
-                    color: comfort.soundEnabled
-                      ? 'var(--accent-text)'
-                      : 'var(--text-secondary)',
-                  }}
+                  className={`bc-choice-btn ${comfort.soundEnabled ? 'bc-choice-btn--active' : ''}`}
                 >
+                  <SheetCheck active={comfort.soundEnabled} />
                   {comfort.soundEnabled ? (
-                    <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   ) : (
-                    <VolumeX className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <VolumeX className="h-4 w-4 shrink-0" aria-hidden="true" />
                   )}
                   <span>Sonido</span>
                 </button>
 
-                {/* Música ambiental tranquila */}
                 <button
                   type="button"
                   data-comfort-control="true"
                   onClick={onToggleMusic}
                   aria-pressed={comfort.musicEnabled}
-                  aria-label={
-                    comfort.musicEnabled
-                      ? 'Apagar música relajante'
-                      : 'Activar música relajante sin internet'
-                  }
-                  className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors"
-                  style={{
-                    backgroundColor: comfort.musicEnabled
-                      ? 'var(--accent-soft)'
-                      : 'var(--bg-surface)',
-                    borderColor: comfort.musicEnabled
-                      ? 'var(--accent)'
-                      : 'var(--border-hairline)',
-                    color: comfort.musicEnabled
-                      ? 'var(--accent-text)'
-                      : 'var(--text-secondary)',
-                  }}
+                  className={`bc-choice-btn ${comfort.musicEnabled ? 'bc-choice-btn--active' : ''}`}
                 >
-                  <Music className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{comfort.musicEnabled ? 'Música sí' : 'Música'}</span>
+                  <SheetCheck active={comfort.musicEnabled} />
+                  <Music className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Música</span>
                 </button>
 
-                {/* Mostrar lobo superpuesto ON / OFF */}
                 <button
                   type="button"
                   data-comfort-control="true"
                   onClick={onToggleWolfOverlay}
                   aria-pressed={comfort.wolfOverlayEnabled}
-                  aria-label={`Mostrar lobo superpuesto ${comfort.wolfOverlayEnabled ? 'ON' : 'OFF'}`}
-                  title="Mostrar lobo superpuesto ON / OFF"
-                  className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors"
-                  style={{
-                    backgroundColor: comfort.wolfOverlayEnabled
-                      ? 'var(--accent-soft)'
-                      : 'var(--bg-surface)',
-                    borderColor: comfort.wolfOverlayEnabled
-                      ? 'var(--accent)'
-                      : 'var(--border-hairline)',
-                    color: comfort.wolfOverlayEnabled
-                      ? 'var(--accent-text)'
-                      : 'var(--text-secondary)',
-                  }}
+                  className={`bc-choice-btn ${comfort.wolfOverlayEnabled ? 'bc-choice-btn--active' : ''}`}
                 >
-                  <span>Lobo: {comfort.wolfOverlayEnabled ? 'ON' : 'OFF'}</span>
+                  <SheetCheck active={comfort.wolfOverlayEnabled} />
+                  <span>Lobo: {comfort.wolfOverlayEnabled ? 'sí' : 'no'}</span>
                 </button>
 
                 {onToggleDesktopMode && (
@@ -630,28 +615,21 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                     data-comfort-control="true"
                     onClick={onToggleDesktopMode}
                     aria-pressed={desktopMode}
-                    aria-label={`Modo escritorio ${desktopMode ? 'activado' : 'desactivado'}`}
-                    title="Activar o desactivar Modo Escritorio opcional"
-                    className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors"
-                    style={{
-                      backgroundColor: desktopMode ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                      borderColor: desktopMode ? 'var(--accent)' : 'var(--border-hairline)',
-                      color: desktopMode ? 'var(--accent-text)' : 'var(--text-secondary)',
-                    }}
+                    className={`bc-choice-btn ${desktopMode ? 'bc-choice-btn--active' : ''}`}
                   >
-                    <Monitor className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Escritorio: {desktopMode ? 'ON' : 'OFF'}</span>
+                    <SheetCheck active={desktopMode} />
+                    <Monitor className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Escritorio</span>
                   </button>
                 )}
 
-                {/* Tamaño de letra (más pequeño / restablecer / más grande) */}
                 <div
                   role="group"
                   aria-label="Tamaño de letra"
-                  className="flex min-h-[38px] items-center overflow-hidden rounded-xl border"
+                  className="flex min-h-[44px] items-center justify-between overflow-hidden rounded-[12px] border"
                   style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-hairline)',
+                    backgroundColor: 'var(--bc-glass-bg-subtle)',
+                    borderColor: 'var(--bc-glass-border)',
                   }}
                 >
                   <button
@@ -659,26 +637,21 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                     data-comfort-control="true"
                     onClick={() => onChangeTextScale(-1)}
                     disabled={!canShrink}
-                    aria-label="Ver letra más pequeña"
-                    title="Más pequeño"
-                    className="flex h-[36px] min-w-[34px] items-center justify-center px-2 transition-colors disabled:opacity-40"
+                    aria-label="Reducir letra"
+                    className="flex min-h-[44px] min-w-[40px] items-center justify-center transition-opacity disabled:opacity-40"
                     style={{color: 'var(--text-primary)'}}
                   >
-                    <ZoomOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <ZoomOut className="h-4 w-4" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     data-comfort-control="true"
                     onClick={onResetTextScale}
-                    aria-label={`Tamaño actual ${comfort.textScale} por ciento. Toca para volver a 100 por ciento`}
-                    title="Volver a 100%"
-                    className="flex h-[36px] min-w-[44px] items-center justify-center border-x px-1.5 text-xs font-bold tabular-nums whitespace-nowrap transition-colors"
+                    aria-label={`Zoom ${comfort.textScale} por ciento. Toca para restablecer`}
+                    className="font-code flex min-h-[44px] flex-1 items-center justify-center border-x text-xs font-bold tabular-nums"
                     style={{
-                      borderColor: 'var(--border-hairline)',
-                      color:
-                        comfort.textScale === 100
-                          ? 'var(--text-secondary)'
-                          : 'var(--accent-text)',
+                      borderColor: 'var(--bc-glass-border)',
+                      color: comfort.textScale === 100 ? 'var(--text-primary)' : 'var(--accent-text)',
                     }}
                   >
                     {comfort.textScale}%
@@ -688,34 +661,20 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                     data-comfort-control="true"
                     onClick={() => onChangeTextScale(1)}
                     disabled={!canGrow}
-                    aria-label="Ver letra más grande"
-                    title="Más grande"
-                    className="flex h-[36px] min-w-[34px] items-center justify-center px-2 transition-colors disabled:opacity-40"
+                    aria-label="Aumentar letra"
+                    className="flex min-h-[44px] min-w-[40px] items-center justify-center transition-opacity disabled:opacity-40"
                     style={{color: 'var(--text-primary)'}}
                   >
-                    <ZoomIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <ZoomIn className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
-            </div>
+            </section>
 
-            {/* Selector rápido de ambiente sonoro y volumen (100% offline) */}
-            <div
-              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
-              }}
-            >
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className="mr-1 text-xs font-semibold whitespace-nowrap"
-                  style={{color: 'var(--text-muted)'}}
-                >
-                  Ambiente:
-                </span>
+            <section aria-label="Ambiente sonoro" className="space-y-2">
+              <p className="bc-section-label">Ambiente</p>
+              <div className="bc-grid-2">
                 {AMBIENT_PRESETS.map((preset) => {
-                  const active = comfort.musicEnabled && comfort.musicPreset === preset.id;
                   const selected = comfort.musicPreset === preset.id;
                   return (
                     <button
@@ -723,34 +682,27 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                       type="button"
                       data-comfort-control="true"
                       onClick={() => onSelectMusicPreset(preset.id)}
-                      aria-pressed={active}
+                      aria-pressed={comfort.musicEnabled && selected}
                       title={preset.description}
-                      className="min-h-[34px] rounded-xl border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors"
-                      style={{
-                        backgroundColor: active
-                          ? 'var(--accent)'
-                          : selected
-                            ? 'var(--accent-soft)'
-                            : 'var(--bg-subtle)',
-                        borderColor: active || selected ? 'var(--accent)' : 'var(--border-hairline)',
-                        color: active
-                          ? '#FFFFFF'
-                          : selected
-                            ? 'var(--accent-text)'
-                            : 'var(--text-secondary)',
-                      }}
+                      className={`bc-choice-btn ${selected ? 'bc-choice-btn--active' : ''}`}
                     >
-                      {preset.label}
+                      <SheetCheck active={selected} />
+                      <span>{preset.label}</span>
                     </button>
                   );
                 })}
               </div>
 
               <label
-                className="flex items-center gap-2 text-xs font-semibold whitespace-nowrap"
+                className="flex min-h-[44px] flex-col gap-1 pt-2 text-xs font-semibold"
                 style={{color: 'var(--text-secondary)'}}
               >
-                <span>Volumen</span>
+                <span className="flex items-center justify-between">
+                  <span>Volumen</span>
+                  <span className="font-code font-bold tabular-nums" style={{color: 'var(--text-primary)'}}>
+                    {comfort.musicVolume}%
+                  </span>
+                </span>
                 <input
                   type="range"
                   min={0}
@@ -759,127 +711,203 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   value={comfort.musicVolume}
                   onChange={(e) => onChangeMusicVolume(Number(e.target.value))}
                   aria-label="Volumen de la música ambiental"
-                  className="h-2 w-24 cursor-pointer accent-[#1E5FC9] sm:w-28"
+                  className="h-8 w-full cursor-pointer accent-[#2563EB]"
                 />
-                <span className="font-code w-8 text-right tabular-nums" style={{color: 'var(--text-primary)'}}>
-                  {comfort.musicVolume}%
-                </span>
               </label>
-            </div>
+            </section>
 
-            {/* Nivel adaptativo integrado dentro de Comodidad */}
             <LevelBanner
               embedded
               adaptive={adaptive}
               learning={learning}
               onSelectMode={onSelectLevelMode}
             />
-          </div>
-        </div>
-      )}
+          </>,
+        )}
 
-      {menuOpen && (
-        <nav
-          id="menu-movil"
-          aria-label="Menú rápido móvil"
-          className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto border-t px-4 py-3 md:hidden"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-hairline)',
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => handleSelect('home')}
-            aria-current={activeView === 'home' ? 'page' : undefined}
-            className="mb-2 flex min-h-[44px] w-full items-center rounded-xl px-4 text-left text-sm font-semibold transition-colors"
-            style={{
-              backgroundColor: activeView === 'home' ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-              color: activeView === 'home' ? 'var(--accent-text)' : 'var(--text-primary)',
-            }}
-          >
-            Inicio
-          </button>
-
-          {onOpenCommandPalette && (
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                onOpenCommandPalette();
-              }}
-              className="mb-2 flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border px-4 text-left text-sm font-semibold transition-colors"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--accent-text)',
-              }}
-            >
-              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Buscar herramienta o acción</span>
-            </button>
-          )}
-
-          <div className="space-y-1.5">
-            {MENU_GROUPS.map((group) => {
-              const expanded = mobileOpenGroup === group.id;
-              const isGroupActive = activeGroupId === group.id;
-              return (
-                <div
-                  key={group.id}
-                  className="overflow-hidden rounded-xl border"
-                  style={{borderColor: 'var(--border-hairline)'}}
+      {/* AJUSTES RÁPIDOS (vidrio, 2 columnas parejas >=44px, 1 CTA principal) */}
+      {settingsOpen &&
+        renderBackdrop(
+          'panel-ajustes-rapidos',
+          'Ajustes',
+          'Cerrar ajustes rápidos',
+          () => settingsBtnRef.current?.focus(),
+          <>
+            <section aria-label="Preferencias rápidas" className="space-y-2">
+              <p className="bc-section-label">Acceso rápido</p>
+              <div className="bc-grid-2">
+                <button
+                  type="button"
+                  onClick={onToggleTheme}
+                  aria-pressed={theme === 'dark'}
+                  className={`bc-choice-btn ${theme === 'dark' ? 'bc-choice-btn--active' : ''}`}
                 >
+                  <SheetCheck active={theme === 'dark'} />
+                  {theme === 'dark' ? (
+                    <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{theme === 'dark' ? 'Oscuro' : 'Claro'}</span>
+                </button>
+
+                {onToggleDesktopMode && (
                   <button
                     type="button"
-                    onClick={() =>
-                      setMobileOpenGroup((prev) => (prev === group.id ? null : group.id))
-                    }
-                    aria-expanded={expanded}
-                    aria-controls={`movil-grupo-${group.id}`}
-                    className="flex min-h-[44px] w-full items-center justify-between px-4 text-left text-sm font-bold transition-colors"
-                    style={{
-                      backgroundColor: expanded || isGroupActive ? 'var(--bg-subtle)' : 'var(--bg-surface)',
-                      color: isGroupActive ? 'var(--accent-text)' : 'var(--text-primary)',
-                    }}
+                    onClick={onToggleDesktopMode}
+                    aria-pressed={desktopMode}
+                    className={`bc-choice-btn ${desktopMode ? 'bc-choice-btn--active' : ''}`}
                   >
-                    <span>{group.label}</span>
-                    <ChevronDown
-                      className={`h-4 w-4 shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`}
-                      aria-hidden="true"
-                    />
+                    <SheetCheck active={desktopMode} />
+                    <Monitor className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Escritorio</span>
                   </button>
+                )}
 
-                  {expanded && (
-                    <ul id={`movil-grupo-${group.id}`} className="space-y-1 p-1.5">
-                      {group.items.map(({id, label, iconId, cosmicPos}) => {
-                        const isActive = activeView === id;
-                        return (
-                          <li key={id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onCloseOverlay();
+                    onOpenSettingsTab?.('mascota');
+                  }}
+                  className="bc-choice-btn"
+                >
+                  <Bot className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Mascota</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onExportBackup) {
+                      onExportBackup();
+                    }
+                    onCloseOverlay();
+                  }}
+                  className="bc-choice-btn"
+                >
+                  <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Respaldo JSON</span>
+                </button>
+              </div>
+            </section>
+
+            <section aria-label="Herramientas del sistema" className="space-y-2">
+              <p className="bc-section-label">Sistema</p>
+              <div className="bc-grid-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleOverlay('comfort');
+                  }}
+                  className="bc-choice-btn"
+                >
+                  <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Panel rápido</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelect('settings')}
+                  className="bc-choice-btn"
+                >
+                  <Cloud className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Agente y nube</span>
+                </button>
+              </div>
+            </section>
+          </>,
+          <button
+            type="button"
+            onClick={() => handleSelect('settings')}
+            className="btn-primary flex min-h-[44px] w-full items-center justify-center gap-2 px-4 text-sm font-semibold"
+          >
+            <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Abrir Ajustes completos</span>
+          </button>,
+        )}
+
+      {/* MENÚ MÓVIL (hoja inferior vidrio <=85dvh, 2 columnas parejas >=44px) */}
+      {menuOpen &&
+        renderBackdrop(
+          'menu-movil',
+          'Menú',
+          'Cerrar menú',
+          () => menuBtnRef.current?.focus(),
+          <>
+            <div className="bc-grid-2">
+              <button
+                type="button"
+                onClick={() => handleSelect('home')}
+                aria-current={activeView === 'home' ? 'page' : undefined}
+                className={`bc-choice-btn ${activeView === 'home' ? 'bc-choice-btn--active' : ''}`}
+              >
+                <SheetCheck active={activeView === 'home'} />
+                <Home className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Inicio</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleOverlay('palette')}
+                className="bc-choice-btn"
+              >
+                <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Buscar</span>
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {MENU_GROUPS.map((group) => {
+                const expanded = mobileOpenGroup === 'all' || mobileOpenGroup === group.id;
+                return (
+                  <section key={group.id} aria-label={group.label} className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMobileOpenGroup((prev) =>
+                          prev === 'all' ? group.id : prev === group.id ? 'all' : group.id,
+                        )
+                      }
+                      aria-expanded={expanded}
+                      className="flex min-h-[44px] w-full items-center justify-between border-b pb-1 text-left"
+                      style={{borderColor: 'var(--bc-glass-border)'}}
+                    >
+                      <span className="bc-section-label">{group.label}</span>
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`}
+                        style={{color: 'var(--text-secondary)'}}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {expanded && (
+                      <div className="bc-grid-2">
+                        {group.items.map(({id, label, iconId, cosmicPos}) => {
+                          const isActive = activeView === id;
+                          return (
                             <button
+                              key={id}
                               type="button"
                               onClick={() => handleSelect(id)}
                               aria-current={isActive ? 'page' : undefined}
-                              className="group flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium transition-colors"
-                              style={{
-                                backgroundColor: isActive ? 'var(--accent-soft)' : 'transparent',
-                                color: isActive ? 'var(--accent-text)' : 'var(--text-primary)',
-                              }}
+                              className={`bc-choice-btn bc-choice-btn--left min-h-[52px] ${
+                                isActive ? 'bc-choice-btn--active' : ''
+                              }`}
                             >
                               <MenuItemIcon iconId={iconId} cosmicPos={cosmicPos} compact />
-                              <span>{label}</span>
+                              <span className="min-w-0 flex-1 text-xs font-semibold leading-tight">
+                                {isActive ? `✓ ${label}` : label}
+                              </span>
                             </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </nav>
-      )}
-    </header>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          </>,
+        )}
+    </>
   );
 };

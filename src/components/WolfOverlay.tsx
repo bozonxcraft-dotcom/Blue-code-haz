@@ -17,17 +17,16 @@ export const WolfOverlay: React.FC<WolfOverlayProps> = ({visible = true, classNa
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center ${className}`}
-      style={{opacity: 0.95}}
+      className={`pointer-events-none absolute inset-0 flex items-center justify-center ${className}`}
     >
       <svg
         viewBox="0 0 260 280"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className="h-[82%] w-[82%] max-h-[260px] max-w-[260px]"
+        className="h-[72%] w-[72%] max-h-[380px] max-w-[380px]"
         style={{
           filter:
-            'drop-shadow(0 0 10px rgba(96, 165, 250, 0.72)) drop-shadow(0 0 22px rgba(139, 92, 246, 0.55))',
+            'drop-shadow(0 0 14px rgba(96, 165, 250, 0.65)) drop-shadow(0 0 26px rgba(139, 92, 246, 0.45))',
         }}
       >
         <defs>

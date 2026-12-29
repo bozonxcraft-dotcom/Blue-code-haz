@@ -1,7 +1,10 @@
 import type {AppView} from '../components/AppHeader';
 
+import {getLocalItem, setLocalItem} from './localDb';
+
 export type WolfGender = 'hombre' | 'mujer';
 export type WolfTone = 'amable' | 'equilibrado' | 'acido';
+
 export type WolfMood =
   | 'normal'
   | 'amable'
@@ -144,7 +147,7 @@ export function normalizeWolfState(raw: unknown): WolfMascotState {
 
 export function loadWolfState(): WolfMascotState {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = getLocalItem(STORAGE_KEY);
     if (!raw) return DEFAULT_WOLF_STATE;
     return normalizeWolfState(JSON.parse(raw));
   } catch {
@@ -154,7 +157,7 @@ export function loadWolfState(): WolfMascotState {
 
 export function saveWolfState(state: WolfMascotState): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    setLocalItem(STORAGE_KEY, JSON.stringify(state));
     window.dispatchEvent(new CustomEvent(WOLF_UPDATED_EVENT, {detail: state}));
   } catch {
     // Modo privado o almacenamiento lleno

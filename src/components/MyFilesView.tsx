@@ -1,4 +1,4 @@
-import React, {useMemo, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -16,8 +16,10 @@ import {
   Upload,
 } from 'lucide-react';
 import {ToolCosmicIcon} from './ToolCosmicIcon';
+import {formatLimitMb, getTextLimits} from '../lib/chunkedText';
 import {copyToClipboard} from '../lib/clipboard';
 import {
+  getZipLimits,
   LANGUAGE_LABELS,
   loadFromFileList,
   pickDirectory,
@@ -60,8 +62,16 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
   const [query, setQuery] = useState('');
   const [copied, setCopied] = useState(false);
 
+  const ROW_HEIGHT = 60;
+  const OVERSCAN = 8;
+
   const filesInputRef = useRef<HTMLInputElement | null>(null);
   const folderFallbackRef = useRef<HTMLInputElement | null>(null);
+  const listContainerRef = useRef<HTMLUListElement | null>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(420);
+
+  const zipLimits = useMemo(() => getZipLimits(), []);
 
   const selectedEntry = useMemo(
     () => entries.find((e) => e.id === selectedId) ?? null,
@@ -86,6 +96,34 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
   const codeCount = useMemo(
     () => entries.filter((e) => e.kind === 'code').length,
     [entries],
+  );
+
+  useEffect(() => {
+    const el = listContainerRef.current;
+    if (!el) return;
+    const syncHeight = () => {
+      if (el.clientHeight > 0) setViewportHeight(el.clientHeight);
+    };
+    syncHeight();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(syncHeight);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [entries.length, activeTab]);
+
+  useEffect(() => {
+    const el = listContainerRef.current;
+    if (el) el.scrollTop = 0;
+    setScrollTop(0);
+  }, [query, entries]);
+
+  const totalListHeight = filteredEntries.length * ROW_HEIGHT;
+  const startIndex = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
+  const visibleCount = Math.ceil(viewportHeight / ROW_HEIGHT) + OVERSCAN * 2;
+  const endIndex = Math.min(filteredEntries.length, startIndex + visibleCount);
+  const visibleEntries = useMemo(
+    () => filteredEntries.slice(startIndex, endIndex),
+    [filteredEntries, startIndex, endIndex],
   );
 
   const openEntry = async (entry: VirtualFileEntry) => {
@@ -125,7 +163,10 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
       nextNotices.push(`Se omitieron carpetas pesadas (${result.skippedNoise}) como node_modules o .git.`);
     }
     if (result.skippedLimit > 0) {
-      nextNotices.push(`Se alcanzó el límite de 600 archivos (${result.skippedLimit} omitidos) para mantener la app rápida.`);
+      const currentLimits = getZipLimits();
+      nextNotices.push(
+        `Se alcanzó el límite de ${currentLimits.maxFiles} archivos en modo ${currentLimits.isMobile ? 'móvil' : 'escritorio'} (${result.skippedLimit} omitidos) para mantener la app rápida.`,
+      );
     }
     setNotices(nextNotices);
 
@@ -221,7 +262,8 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
                 Mis Archivos y Rendimiento
               </h1>
               <p className="text-xs" style={{color: 'var(--text-muted)'}}>
-                Carpetas y .zip en local · ejecutables (.exe, .apk, .bat) bloqueados
+                Carpetas y .zip bajo demanda · modo {zipLimits.isMobile ? 'móvil' : 'escritorio'} (ZIP hasta{' '}
+                {Math.round(zipLimits.maxZipFileBytes / (1024 * 1024))} MB) · ejecutables bloqueados
               </p>
             </div>
           </div>
@@ -289,7 +331,7 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
             }}
           >
             <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
-            Abrir .zip / archivos
+            Abrir .zip / .rar / .7z / .tar
           </button>
           {entries.length > 0 && (
             <button
@@ -466,56 +508,91 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
                 />
               </div>
 
-              <ul className="mt-3 max-h-[52vh] space-y-1 overflow-y-auto pr-0.5 lg:max-h-[calc(100dvh-18rem)]">
-                {filteredEntries.map((entry) => {
-                  const isSelected = entry.id === selectedId;
-                  const isDanger = entry.kind === 'dangerous';
-                  const Icon = isDanger ? ShieldAlert : entry.kind === 'code' ? FileCode2 : FileText;
-
-                  return (
-                    <li key={entry.id}>
-                      <button
-                        type="button"
-                        onClick={() => void openEntry(entry)}
-                        aria-current={isSelected ? 'true' : undefined}
-                        className="b3-tab-btn flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left"
-                        style={{
-                          backgroundColor: isSelected
-                            ? isDanger
-                              ? 'var(--danger-bg)'
-                              : 'var(--accent-soft)'
-                            : 'transparent',
-                          color: isDanger
-                            ? 'var(--danger-text)'
-                            : isSelected
-                              ? 'var(--accent-text)'
-                              : 'var(--text-primary)',
-                        }}
-                      >
-                        <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-xs font-semibold sm:text-sm">
-                            {entry.name}
-                          </span>
-                          <span
-                            className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 text-[11px]"
-                            style={{color: isDanger ? 'var(--danger-text)' : 'var(--text-muted)'}}
-                          >
-                            <span className="truncate">
-                              {formatBytes(entry.size)} · {formatShortDate(entry.lastModified)}
-                            </span>
-                            <span className="font-code shrink-0 uppercase">
-                              {isDanger ? 'Bloqueado' : entry.source === 'zip' ? 'zip' : entry.language ?? (entry.extension.slice(1) || 'bin')}
-                            </span>
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-                {filteredEntries.length === 0 && (
+              <ul
+                ref={listContainerRef}
+                onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+                className="mt-3 max-h-[52vh] overflow-y-auto pr-0.5 lg:max-h-[calc(100dvh-18rem)]"
+                aria-label="Lista virtualizada de archivos"
+              >
+                {filteredEntries.length === 0 ? (
                   <li className="rounded-xl px-3 py-4 text-center text-xs" style={{color: 'var(--text-muted)'}}>
                     Ningún archivo coincide con “{query}”.
+                  </li>
+                ) : (
+                  <li
+                    role="none"
+                    className="relative w-full"
+                    style={{height: `${totalListHeight}px`}}
+                  >
+                    <div
+                      className="absolute inset-x-0 top-0"
+                      style={{transform: `translateY(${startIndex * ROW_HEIGHT}px)`}}
+                    >
+                      {visibleEntries.map((entry, idx) => {
+                        const isSelected = entry.id === selectedId;
+                        const isDanger = entry.kind === 'dangerous';
+                        const isZipBlocked = Boolean(entry.zipReadBlockedReason || entry.archiveReadBlockedReason);
+                        const Icon = isDanger ? ShieldAlert : entry.kind === 'code' ? FileCode2 : FileText;
+
+                        return (
+                          <button
+                            key={entry.id}
+                            type="button"
+                            onClick={() => void openEntry(entry)}
+                            aria-current={isSelected ? 'true' : undefined}
+                            aria-setsize={filteredEntries.length}
+                            aria-posinset={startIndex + idx + 1}
+                            className="b3-tab-btn flex w-full items-start gap-2.5 overflow-hidden rounded-xl px-3 py-2 text-left"
+                            style={{
+                              height: `${ROW_HEIGHT - 4}px`,
+                              marginBottom: '4px',
+                              backgroundColor: isSelected
+                                ? isDanger
+                                  ? 'var(--danger-bg)'
+                                  : 'var(--accent-soft)'
+                                : 'transparent',
+                              color: isDanger
+                                ? 'var(--danger-text)'
+                                : isSelected
+                                  ? 'var(--accent-text)'
+                                  : 'var(--text-primary)',
+                            }}
+                          >
+                            <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-xs font-semibold sm:text-sm">
+                                {entry.name}
+                              </span>
+                              <span
+                                className="mt-0.5 flex items-center justify-between gap-x-2 text-[11px]"
+                                style={{
+                                  color: isDanger
+                                    ? 'var(--danger-text)'
+                                    : isZipBlocked
+                                      ? 'var(--warning-text)'
+                                      : 'var(--text-muted)',
+                                }}
+                              >
+                                <span className="truncate">
+                                  {formatBytes(entry.size)} · {formatShortDate(entry.lastModified)}
+                                </span>
+                                <span className="font-code shrink-0 uppercase">
+                                  {isDanger
+                                    ? 'Bloqueado'
+                                    : isZipBlocked
+                                      ? 'Límite'
+                                      : entry.source === 'zip'
+                                        ? 'zip'
+                                        : entry.source === 'archive'
+                                          ? 'arq'
+                                          : entry.language ?? (entry.extension.slice(1) || 'bin')}
+                                </span>
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </li>
                 )}
               </ul>
@@ -566,7 +643,9 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
                       <dt className="text-xs font-semibold" style={{color: 'var(--text-muted)'}}>Ubicación</dt>
                       <dd className="font-code mt-0.5 break-all text-xs">
                         {selectedEntry.path}
-                        {selectedEntry.source === 'zip' && selectedEntry.zipName ? ` (dentro de ${selectedEntry.zipName})` : ''}
+                        {(selectedEntry.source === 'zip' || selectedEntry.source === 'archive') && selectedEntry.zipName
+                          ? ` (dentro de ${selectedEntry.zipName})`
+                          : ''}
                       </dd>
                     </div>
                   </dl>
@@ -656,7 +735,7 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
                       style={{backgroundColor: 'var(--warning-bg)', color: 'var(--warning-text)'}}
                     >
                       <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      Archivo grande: se muestran los primeros 2 MB para mantener la fluidez.
+                      Archivo grande: se muestran los primeros {formatLimitMb(getTextLimits().previewMaxBytes)} leídos por trozos para mantener la fluidez.
                     </div>
                   )}
 

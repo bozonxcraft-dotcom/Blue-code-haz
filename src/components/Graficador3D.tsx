@@ -8,9 +8,9 @@ import {
   RotateCcw,
   Upload,
 } from 'lucide-react';
+import {formatLimitMb, getTextLimits, readFileTextInChunks} from '../lib/chunkedText';
 import {
   buildBuiltinModel,
-  MAX_OBJ_FILE_BYTES,
   MODEL_3D_OPTIONS,
   parseObjText,
   PART_3D_OPTIONS,
@@ -22,7 +22,10 @@ import {
 } from '../lib/graficador3d';
 import type {VirtualFileEntry} from '../lib/myFiles';
 import {formatBytes} from '../lib/storage';
+import {isAbortError, runWorkerTask} from '../lib/workerRunner';
+import type {Obj3DWorkerPayload} from '../workers/obj3d.worker';
 import {FileConnectionsGraph} from './FileConnectionsGraph';
+import {TaskProgressBar, type WorkerTaskProgress} from './TaskProgressBar';
 
 interface Graficador3DProps {
   entries?: VirtualFileEntry[];
@@ -57,6 +60,20 @@ export const Graficador3D: React.FC<Graficador3DProps> = ({entries = []}) => {
   const [fileLabel, setFileLabel] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [renderMs, setRenderMs] = useState<number>(0);
+  const [workerTask, setWorkerTask] = useState<WorkerTaskProgress | null>(null);
+  const taskAbortRef = useRef<AbortController | null>(null);
+
+  const cancelActiveTask = () => {
+    taskAbortRef.current?.abort();
+    taskAbortRef.current = null;
+    setWorkerTask(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      taskAbortRef.current?.abort();
+    };
+  }, []);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -262,13 +279,50 @@ export const Graficador3D: React.FC<Graficador3DProps> = ({entries = []}) => {
 
   const loadObjFromFile = async (file: File) => {
     setError(null);
-    if (file.size > MAX_OBJ_FILE_BYTES) {
-      setError('El archivo .obj supera el límite seguro de 8 MB.');
+    const textLimits = getTextLimits();
+    if (file.size > textLimits.objMaxBytes) {
+      setError(
+        `El archivo .obj supera el límite seguro de ${formatLimitMb(textLimits.objMaxBytes)} (${textLimits.isMobile ? 'móvil' : 'escritorio'}).`,
+      );
       return;
     }
+
+    cancelActiveTask();
+    const controller = new AbortController();
+    taskAbortRef.current = controller;
+    setWorkerTask({label: `Leyendo ${file.name}...`, progress: 5});
+
     try {
-      const text = await file.text();
-      const parsed = parseObjText(text, file.name);
+      const {text} = await readFileTextInChunks(file, {
+        maxBytes: textLimits.objMaxBytes,
+        signal: controller.signal,
+        onProgress: (done, total) => {
+          setWorkerTask({
+            label: `Leyendo ${file.name}...`,
+            progress: Math.round(5 + (done / Math.max(1, total)) * 50),
+          });
+        },
+      });
+      if (controller.signal.aborted) return;
+
+      setWorkerTask({label: 'Construyendo geometría 3D...', progress: 58});
+      const parsed = await runWorkerTask<Obj3DWorkerPayload, Geometry3D>({
+        createWorker: () =>
+          new Worker(new URL('../workers/obj3d.worker.ts', import.meta.url), {
+            type: 'module',
+          }),
+        payload: {text, sourceName: file.name},
+        signal: controller.signal,
+        fallback: () => parseObjText(text, file.name),
+        onProgress: (pct, label) => {
+          setWorkerTask({
+            label: label ?? 'Construyendo geometría 3D...',
+            progress: Math.min(99, Math.max(58, pct)),
+          });
+        },
+      });
+      if (controller.signal.aborted) return;
+
       setCustomGeometry(parsed);
       setPart('todo');
       setFileLabel(`${file.name} (${formatBytes(file.size)})`);
@@ -278,7 +332,16 @@ export const Graficador3D: React.FC<Graficador3DProps> = ({entries = []}) => {
         setError('Modelo muy grande: se muestran las primeras 250.000 aristas para mantener fluidez.');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo leer el archivo .obj.');
+      if (isAbortError(err)) {
+        setError(`Carga de "${file.name}" cancelada.`);
+      } else {
+        setError(err instanceof Error ? err.message : 'No se pudo leer el archivo .obj.');
+      }
+    } finally {
+      if (taskAbortRef.current === controller) {
+        taskAbortRef.current = null;
+        setWorkerTask(null);
+      }
     }
   };
 
@@ -524,6 +587,8 @@ export const Graficador3D: React.FC<Graficador3DProps> = ({entries = []}) => {
           ))}
         </div>
       )}
+
+      <TaskProgressBar task={workerTask} onCancel={cancelActiveTask} />
 
       {error && (
         <p

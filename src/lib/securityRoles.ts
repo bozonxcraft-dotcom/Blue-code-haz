@@ -1,3 +1,4 @@
+import {getLocalItem, setLocalItem} from './localDb';
 import {analyzeProjectCode} from './securityDoctor';
 
 export type ExecutableRoleId = 'white' | 'grey' | 'black' | 'red' | 'blue';
@@ -254,10 +255,7 @@ export function createDefaultRolesWorkspace(): RolesWorkspaceState {
 
 export function loadRolesWorkspace(): RolesWorkspaceState {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) {
-      return createDefaultRolesWorkspace();
-    }
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = getLocalItem(STORAGE_KEY);
     if (!raw) return createDefaultRolesWorkspace();
     const parsed = JSON.parse(raw) as Partial<RolesWorkspaceState>;
     const defaults = createDefaultRolesWorkspace();
@@ -280,8 +278,7 @@ export function loadRolesWorkspace(): RolesWorkspaceState {
 
 export function saveRolesWorkspace(workspace: RolesWorkspaceState): void {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace));
+    setLocalItem(STORAGE_KEY, JSON.stringify(workspace));
   } catch {
     // Ignore storage quota errors cleanly in offline mode
   }

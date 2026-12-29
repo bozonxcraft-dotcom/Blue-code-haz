@@ -84,12 +84,7 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({
       className="b3-panel-in mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8"
     >
       <div
-        className="flex flex-wrap items-center justify-between gap-3 border px-4 py-3"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-hairline)',
-          borderRadius: 'var(--radius-card)',
-        }}
+        className="bc-glass-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3"
       >
         <div className="min-w-0">
           <h1
@@ -191,11 +186,10 @@ export const DesktopHome: React.FC<DesktopHomeProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectTool(item.id)}
-                className="b3-card-lift relative flex h-full min-h-[118px] w-full flex-col items-center justify-center gap-2.5 border p-3.5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                className="b3-card-lift bc-glass-panel relative flex h-full min-h-[118px] w-full flex-col items-center justify-center gap-2.5 p-3.5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                 style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: isOpen ? 'var(--accent)' : 'var(--border-hairline)',
-                  borderRadius: 'var(--radius-card)',
+                  borderColor: isOpen ? 'var(--bc-active-border)' : 'var(--bc-glass-border)',
+                  borderWidth: isOpen ? '2px' : '1px',
                 }}
               >
                 {isOpen && (
@@ -427,11 +421,7 @@ export const DesktopTaskbar: React.FC<DesktopTaskbarProps> = ({
           id="desktop-start-menu"
           role="dialog"
           aria-label="Menú Inicio de escritorio"
-          className="b3-panel-in fixed bottom-[calc(62px+env(safe-area-inset-bottom,0px))] left-3 right-3 z-40 max-h-[min(72dvh,520px)] overflow-y-auto rounded-2xl border p-4 shadow-2xl backdrop-blur-xl sm:right-auto sm:w-[440px]"
-          style={{
-            backgroundColor: 'color-mix(in srgb, var(--bg-surface) 95%, transparent)',
-            borderColor: 'var(--border-hairline)',
-          }}
+          className="bc-glass-panel bc-sheet-in fixed bottom-[calc(62px+env(safe-area-inset-bottom,0px))] left-3 right-3 z-40 max-h-[min(85dvh,560px)] overflow-y-auto p-4 sm:right-auto sm:w-[440px]"
         >
           <div className="mb-3 flex items-center justify-between gap-2 border-b pb-2.5" style={{borderColor: 'var(--border-hairline)'}}>
             <span className="text-sm font-bold" style={{color: 'var(--text-primary)'}}>
@@ -551,11 +541,7 @@ export const DesktopTaskbar: React.FC<DesktopTaskbarProps> = ({
 
       <nav
         aria-label="Barra de tareas de escritorio"
-        className="flex h-14 items-center justify-between gap-2 border-t px-2.5 backdrop-blur-md sm:px-4"
-        style={{
-          backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 92%, transparent)',
-          borderColor: 'var(--border-hairline)',
-        }}
+        className="bc-glass-header flex h-14 items-center justify-between gap-2 border-t px-2.5 sm:px-4"
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <button

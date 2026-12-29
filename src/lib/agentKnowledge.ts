@@ -3,6 +3,8 @@
  * 100% offline (localStorage + exportar/importar JSON) y sin fichas inventadas.
  */
 
+import {getLocalItem, setLocalItem} from './localDb';
+
 export type AgentKnowledgeCategory =
   | 'herramienta'
   | 'arquitectura'
@@ -97,7 +99,7 @@ function sanitizeNote(raw: unknown): UserKnowledgeNote | null {
 
 export function loadUserKnowledgeNotes(): UserKnowledgeNote[] {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = getLocalItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.map(sanitizeNote).filter((x): x is UserKnowledgeNote => Boolean(x)) : [];
@@ -108,8 +110,7 @@ export function loadUserKnowledgeNotes(): UserKnowledgeNote[] {
 
 export function saveUserKnowledgeNotes(notes: UserKnowledgeNote[]): boolean {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
-    return true;
+    return setLocalItem(STORAGE_KEY, JSON.stringify(notes));
   } catch {
     return false;
   }

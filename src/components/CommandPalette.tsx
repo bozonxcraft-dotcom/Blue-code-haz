@@ -224,7 +224,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[12dvh] backdrop-blur-xs"
+      className="bc-glass-backdrop bc-glass-backdrop--search bc-fade-in"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -236,45 +236,36 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Buscador rápido de herramientas y acciones"
-        className="b3-panel-in flex max-h-[min(74dvh,540px)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border shadow-2xl"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-hairline)',
-        }}
+        className="bc-glass-sheet bc-glass-sheet--wide bc-sheet-in"
       >
-        <div
-          className="flex items-center gap-2.5 border-b px-4 py-3"
-          style={{borderColor: 'var(--border-hairline)'}}
-        >
-          <Search className="h-4 w-4 shrink-0" style={{color: 'var(--text-muted)'}} aria-hidden="true" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ir a herramienta o acción rápida..."
-            aria-label="Buscar herramienta o acción"
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-            style={{color: 'var(--text-primary)'}}
-          />
+        <div className="bc-sheet-handle" aria-hidden="true" />
+        <div className="bc-sheet-header">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <Search className="h-4 w-4 shrink-0" style={{color: 'var(--text-secondary)'}} aria-hidden="true" />
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Ir a herramienta o acción rápida..."
+              aria-label="Buscar herramienta o acción"
+              className="min-h-[44px] min-w-0 flex-1 bg-transparent text-sm font-medium outline-none"
+              style={{color: 'var(--text-primary)'}}
+            />
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar buscador rápido"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
-            style={{
-              backgroundColor: 'var(--bg-subtle)',
-              borderColor: 'var(--border-hairline)',
-              color: 'var(--text-secondary)',
-            }}
+            className="bc-icon-btn shrink-0"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-2">
+        <div className="bc-sheet-body" style={{padding: '12px', gap: '8px'}}>
           {filtered.length === 0 ? (
-            <p className="px-3 py-8 text-center text-sm" style={{color: 'var(--text-muted)'}}>
+            <p className="px-4 py-8 text-center text-sm" style={{color: 'var(--text-secondary)'}}>
               Sin resultados para «{query}».
             </p>
           ) : (
@@ -290,27 +281,25 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       type="button"
                       onMouseEnter={() => setActiveIndex(idx)}
                       onClick={() => execute(item)}
-                      className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors"
-                      style={{
-                        backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
-                        color: active ? 'var(--accent-text)' : 'var(--text-primary)',
-                      }}
+                      className={`bc-choice-btn bc-choice-btn--left justify-between ${active ? 'bc-choice-btn--active' : ''}`}
                     >
-                      <span className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex min-w-0 flex-1 items-center gap-2">
                         <span
                           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
                           style={{
-                            backgroundColor: active ? 'var(--bg-surface)' : 'var(--bg-subtle)',
+                            backgroundColor: 'var(--bg-surface)',
                             color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
                           }}
                         >
                           {item.icon}
                         </span>
-                        <span className="truncate text-sm font-semibold">{item.label}</span>
+                        <span className="truncate text-sm font-semibold">
+                          {active ? `✓ ${item.label}` : item.label}
+                        </span>
                       </span>
                       <span
-                        className="shrink-0 text-[11px] font-semibold"
-                        style={{color: 'var(--text-muted)'}}
+                        className="shrink-0 text-xs font-medium"
+                        style={{color: 'var(--text-secondary)'}}
                       >
                         {item.hint}
                       </span>
@@ -323,12 +312,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
 
         <div
-          className="flex items-center justify-between border-t px-4 py-2 text-[11px]"
-          style={{
-            backgroundColor: 'var(--bg-subtle)',
-            borderColor: 'var(--border-hairline)',
-            color: 'var(--text-muted)',
-          }}
+          className="bc-sheet-footer flex items-center justify-between text-xs"
+          style={{color: 'var(--text-secondary)'}}
         >
           <span>↑↓ navegar · Enter abrir · Esc cerrar</span>
           <span className="font-code font-semibold">Ctrl+K</span>

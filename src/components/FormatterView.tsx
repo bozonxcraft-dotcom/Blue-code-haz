@@ -1,4 +1,4 @@
-import React, {useDeferredValue, useMemo, useRef, useState} from 'react';
+import React, {useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowLeft,
   Check,
@@ -13,7 +13,11 @@ import {
   Upload,
 } from 'lucide-react';
 import {ToolCosmicIcon} from './ToolCosmicIcon';
-import {formatCode, type ResolvedLanguage} from '../lib/codeFormatter';
+import {TaskProgressBar, type WorkerTaskProgress} from './TaskProgressBar';
+import {formatLimitMb, getTextLimits, readFileTextInChunks} from '../lib/chunkedText';
+import {formatCode, type FormatResult, type ResolvedLanguage} from '../lib/codeFormatter';
+import {isAbortError, runWorkerTask} from '../lib/workerRunner';
+import type {FormatterWorkerPayload} from '../workers/formatter.worker';
 import {
   byteSize,
   downloadTextFile,
@@ -71,20 +75,112 @@ function countLines(text: string): number {
 export const FormatterView: React.FC<FormatterViewProps> = ({state, onChange, onBack}) => {
   const [copied, setCopied] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [workerTask, setWorkerTask] = useState<WorkerTaskProgress | null>(null);
+  const [workerResult, setWorkerResult] = useState<FormatResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const taskAbortRef = useRef<AbortController | null>(null);
+
+  const workerThreshold = useMemo(() => (getTextLimits().isMobile ? 6_000 : 12_000), []);
 
   const update = (patch: Partial<FormatterState>) => {
     onChange({...state, ...patch});
   };
 
+  const cancelActiveTask = () => {
+    const hadTask = Boolean(taskAbortRef.current);
+    taskAbortRef.current?.abort();
+    taskAbortRef.current = null;
+    setWorkerTask(null);
+    if (hadTask) {
+      setFileError('Formateo cancelado.');
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      taskAbortRef.current?.abort();
+    };
+  }, []);
+
   // Mantiene fluida la escritura incluso con archivos grandes
   const deferredInput = useDeferredValue(state.input);
-  const isUpdating = deferredInput !== state.input;
+  const useWorker = deferredInput.length >= workerThreshold;
 
-  const result = useMemo(
-    () => formatCode(deferredInput, state.language, state.action, state.indent, state.removeComments),
-    [deferredInput, state.language, state.action, state.indent, state.removeComments],
-  );
+  const syncResult = useMemo<FormatResult | null>(() => {
+    if (useWorker) return null;
+    return formatCode(deferredInput, state.language, state.action, state.indent, state.removeComments);
+  }, [useWorker, deferredInput, state.language, state.action, state.indent, state.removeComments]);
+
+  useEffect(() => {
+    if (!useWorker) {
+      return;
+    }
+    const controller = new AbortController();
+    taskAbortRef.current?.abort();
+    taskAbortRef.current = controller;
+
+    const payload: FormatterWorkerPayload = {
+      input: deferredInput,
+      language: state.language,
+      action: state.action,
+      indent: state.indent,
+      removeComments: state.removeComments,
+    };
+
+    setWorkerTask({
+      label: state.action === 'minify' ? 'Minificando en segundo plano...' : 'Formateando en segundo plano...',
+      progress: 12,
+    });
+
+    void runWorkerTask<FormatterWorkerPayload, FormatResult>({
+      createWorker: () =>
+        new Worker(new URL('../workers/formatter.worker.ts', import.meta.url), {
+          type: 'module',
+        }),
+      payload,
+      signal: controller.signal,
+      fallback: () =>
+        formatCode(
+          payload.input,
+          payload.language,
+          payload.action,
+          payload.indent,
+          payload.removeComments,
+        ),
+      onProgress: (pct, label) => {
+        setWorkerTask({label: label ?? 'Formateando en segundo plano...', progress: pct});
+      },
+    })
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setWorkerResult(res);
+          setFileError(null);
+        }
+      })
+      .catch((err) => {
+        if (!isAbortError(err)) {
+          setFileError('No se pudo formatear el archivo.');
+        }
+      })
+      .finally(() => {
+        if (taskAbortRef.current === controller) {
+          taskAbortRef.current = null;
+          setWorkerTask(null);
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [useWorker, deferredInput, state.language, state.action, state.indent, state.removeComments]);
+
+  const result: FormatResult = syncResult ??
+    workerResult ?? {
+      output: '',
+      detectedLanguage: state.language === 'auto' ? 'html' : state.language,
+      elapsedMs: 0,
+    };
+  const isUpdating = deferredInput !== state.input || Boolean(workerTask);
 
   const beforeBytes = useMemo(() => byteSize(deferredInput), [deferredInput]);
   const afterBytes = useMemo(() => byteSize(result.output), [result.output]);
@@ -99,13 +195,45 @@ export const FormatterView: React.FC<FormatterViewProps> = ({state, onChange, on
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setFileError('El archivo supera 2 MB. Usa uno más liviano para mantener el rendimiento fluido.');
+    const textLimits = getTextLimits();
+    if (file.size > textLimits.formatterMaxBytes) {
+      setFileError(
+        `El archivo supera ${formatLimitMb(textLimits.formatterMaxBytes)} (límite ${textLimits.isMobile ? 'móvil' : 'escritorio'}). Usa uno más liviano para mantener el rendimiento fluido.`,
+      );
       return;
     }
+    cancelActiveTask();
+    const controller = new AbortController();
+    taskAbortRef.current = controller;
     setFileError(null);
-    const text = await file.text();
-    update({input: text});
+    setWorkerTask({label: `Leyendo ${file.name}...`, progress: 5});
+
+    try {
+      const {text} = await readFileTextInChunks(file, {
+        maxBytes: textLimits.formatterMaxBytes,
+        signal: controller.signal,
+        onProgress: (done, total) => {
+          setWorkerTask({
+            label: `Leyendo ${file.name}...`,
+            progress: Math.round(5 + (done / Math.max(1, total)) * 40),
+          });
+        },
+      });
+      if (!controller.signal.aborted) {
+        update({input: text});
+      }
+    } catch (err) {
+      if (isAbortError(err)) {
+        setFileError('Lectura del archivo cancelada.');
+      } else {
+        setFileError('No se pudo leer el archivo.');
+      }
+    } finally {
+      if (taskAbortRef.current === controller) {
+        taskAbortRef.current = null;
+        setWorkerTask(null);
+      }
+    }
   };
 
   const handleCopy = async () => {
@@ -275,6 +403,8 @@ export const FormatterView: React.FC<FormatterViewProps> = ({state, onChange, on
           </p>
         </div>
       </div>
+
+      <TaskProgressBar task={workerTask} onCancel={cancelActiveTask} className="mt-3" />
 
       {/* Barra de herramientas unificada */}
       <div className="calm-surface mt-4 flex flex-col gap-3 rounded-2xl p-3 lg:flex-row lg:items-center lg:justify-between">

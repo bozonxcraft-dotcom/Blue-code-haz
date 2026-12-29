@@ -6,6 +6,10 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 import {visualizer} from 'rollup-plugin-visualizer';
 
+const libarchiveVersion: string = JSON.parse(
+  fs.readFileSync(path.resolve(import.meta.dirname, 'node_modules/libarchive.js/package.json'), 'utf8'),
+).version;
+
 export default defineConfig(() => {
   return {
     plugins: [
@@ -55,10 +59,37 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-          globIgnores: ['**/*.md', '**/*.py', '**/assets/aistudio/**', '**/assets/firebase-sdk-*.js', 'health.json', 'og-image.png'],
+          globIgnores: ['**/*.md', '**/*.py', '**/assets/aistudio/**', '**/assets/firebase-sdk-*.js', 'vendor/libarchive/**', 'health.json', 'og-image.png'],
           navigateFallbackDenylist: [/^\/health\.json$/, /^\/robots\.txt$/, /^\/bolsa\//, /^\/api\//],
           cleanupOutdatedCaches: true,
-          runtimeCaching: [],
+          runtimeCaching: [
+            {
+              urlPattern: ({url, sameOrigin}) => sameOrigin && url.pathname.startsWith('/vendor/libarchive/'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: `libarchive-v${libarchiveVersion}`,
+                cacheableResponse: {
+                  statuses: [200],
+                },
+                expiration: {
+                  maxEntries: 6,
+                },
+              },
+            },
+            {
+              urlPattern: ({url, sameOrigin}) => sameOrigin && url.pathname === '/cosmos.webp',
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'cosmos-bg-v1',
+                cacheableResponse: {
+                  statuses: [200],
+                },
+                expiration: {
+                  maxEntries: 2,
+                },
+              },
+            },
+          ],
         },
         devOptions: {
           enabled: false,
@@ -79,6 +110,20 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+        },
+      },
+      // libarchive.js includes an unused fallback `new URL("./worker-bundle.js", import.meta.url)`
+      // that causes Vite to emit a duplicate 60 KB worker in dist/assets/, while archiveReader.ts
+      // always loads /vendor/libarchive/worker-bundle.js (right next to libarchive.wasm).
+      {
+        name: 'drop-duplicate-libarchive-worker',
+        apply: 'build',
+        generateBundle(_options, bundle): void {
+          for (const key of Object.keys(bundle)) {
+            if (/^assets\/worker-bundle-.*\.js$/.test(key)) {
+              delete bundle[key];
+            }
           }
         },
       },
