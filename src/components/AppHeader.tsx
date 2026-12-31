@@ -4,13 +4,12 @@ import {
   Bot,
   Check,
   ChevronDown,
-  Cloud,
   Download,
   Home,
-  Menu,
   Monitor,
   Moon,
   Music,
+  Palette,
   Search,
   Settings,
   SlidersHorizontal,
@@ -22,6 +21,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import type {AdaptiveLevel, AdaptiveState} from '../lib/adaptive';
+import {BlueCodetOSLogo} from './BlueCodetOSLogo';
 import {
   AMBIENT_PRESETS,
   TEXT_SCALE_STEPS,
@@ -47,7 +47,7 @@ export type AppView =
   | 'bolsa'
   | 'settings';
 
-export type ActiveOverlay = 'none' | 'comfort' | 'menu' | 'palette' | 'settings' | 'wolf';
+export type ActiveOverlay = 'none' | 'comfort' | 'menu' | 'apps' | 'palette' | 'settings' | 'wolf';
 
 interface AppHeaderProps {
   activeView: AppView;
@@ -73,7 +73,7 @@ interface AppHeaderProps {
   onToggleOverlay: (overlay: Exclude<ActiveOverlay, 'none'>) => void;
   onCloseOverlay: () => void;
   onExportBackup?: () => void;
-  onOpenSettingsTab?: (tab: 'mascota') => void;
+  onOpenSettingsTab?: (tab: 'mascota' | 'diseno') => void;
 }
 
 export interface MenuGroupItem {
@@ -126,13 +126,6 @@ export const MENU_GROUPS: ReadonlyArray<MenuGroup> = [
     ],
   },
 ];
-
-function findGroupForView(view: AppView): MenuGroup['id'] | null {
-  for (const g of MENU_GROUPS) {
-    if (g.items.some((item) => item.id === view)) return g.id;
-  }
-  return null;
-}
 
 const MenuItemIcon: React.FC<{iconId?: CosmicToolIconId; cosmicPos?: string; compact?: boolean}> = ({
   iconId,
@@ -196,7 +189,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
   const groupBtnRefs = useRef<Partial<Record<MenuGroup['id'], HTMLButtonElement | null>>>({});
 
-  const menuOpen = activeOverlay === 'menu';
+  const menuOpen = activeOverlay === 'menu' || activeOverlay === 'apps';
   const comfortOpen = activeOverlay === 'comfort';
   const settingsOpen = activeOverlay === 'settings';
 
@@ -204,7 +197,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   const maxScale = TEXT_SCALE_STEPS[TEXT_SCALE_STEPS.length - 1];
   const canShrink = comfort.textScale > minScale;
   const canGrow = comfort.textScale < maxScale;
-  const activeGroupId = findGroupForView(activeView);
 
   useEffect(() => {
     if (!openGroup && activeOverlay === 'none') return;
@@ -310,148 +302,17 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         ref={headerRef}
         className="bc-glass-header sticky top-0 z-30 border-b"
       >
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
           <button
             type="button"
             onClick={() => handleSelect('home')}
-            className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl pr-2 text-left transition-opacity hover:opacity-85 whitespace-nowrap"
+            className="flex min-h-[48px] shrink-0 items-center gap-2 rounded-xl pr-2 text-left transition-opacity hover:opacity-85 whitespace-nowrap"
             aria-label="Blue Codet, ir al inicio"
           >
-            <span className="cosmic-brand-mark" aria-hidden="true">
-              <svg
-                width="30"
-                height="30"
-                viewBox="0 0 32 32"
-                aria-hidden="true"
-                className="shrink-0"
-              >
-                <path
-                  d="M12.5 11.5 L8 16 L12.5 20.5"
-                  fill="none"
-                  stroke="#FFFFFF"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M19.5 11.5 L24 16 L19.5 20.5"
-                  fill="none"
-                  stroke="#FFFFFF"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <line
-                  x1="17.2"
-                  y1="10.5"
-                  x2="14.8"
-                  y2="21.5"
-                  stroke="#C6DEFF"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </span>
-            <span
-              className="text-lg font-bold tracking-tight whitespace-nowrap"
-              style={{color: 'var(--text-primary)'}}
-            >
-              Blue Codet
-            </span>
+            <BlueCodetOSLogo size={34} useArtwork withWordmark />
           </button>
 
-          <nav
-            aria-label="Herramientas"
-            className={`hidden items-center md:flex md:gap-4 ${desktopMode ? 'lg:gap-6' : 'lg:hidden'}`}
-          >
-            <button
-              type="button"
-              onClick={() => handleSelect('home')}
-              aria-current={activeView === 'home' ? 'page' : undefined}
-              className="relative min-h-[44px] shrink-0 px-1 text-sm font-medium whitespace-nowrap transition-colors"
-              style={{
-                color: activeView === 'home' ? 'var(--accent-text)' : 'var(--text-secondary)',
-              }}
-            >
-              Inicio
-              {activeView === 'home' && (
-                <span
-                  aria-hidden="true"
-                  className="absolute right-0 bottom-1.5 left-0 h-0.5 rounded-full"
-                  style={{backgroundColor: 'var(--accent)'}}
-                />
-              )}
-            </button>
-
-            {MENU_GROUPS.map((group) => {
-              const isOpen = openGroup === group.id;
-              const isGroupActive = activeGroupId === group.id;
-              return (
-                <div key={group.id} className="relative">
-                  <button
-                    ref={(el) => {
-                      groupBtnRefs.current[group.id] = el;
-                    }}
-                    type="button"
-                    onClick={() => {
-                      onCloseOverlay();
-                      setOpenGroup((prev) => (prev === group.id ? null : group.id));
-                    }}
-                    aria-expanded={isOpen}
-                    aria-haspopup="menu"
-                    aria-controls={`menu-grupo-${group.id}`}
-                    className="relative flex min-h-[44px] shrink-0 items-center gap-1 px-1 text-sm font-medium whitespace-nowrap transition-colors"
-                    style={{
-                      color: isGroupActive || isOpen ? 'var(--accent-text)' : 'var(--text-secondary)',
-                    }}
-                  >
-                    <span>{group.label}</span>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
-                      aria-hidden="true"
-                    />
-                    {isGroupActive && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute right-0 bottom-1.5 left-0 h-0.5 rounded-full"
-                        style={{backgroundColor: 'var(--accent)'}}
-                      />
-                    )}
-                  </button>
-
-                  {isOpen && (
-                    <div
-                      id={`menu-grupo-${group.id}`}
-                      role="menu"
-                      aria-label={`Opciones de ${group.label}`}
-                      className="bc-glass-panel bc-sheet-in absolute top-full left-0 z-40 mt-2 w-72 p-2"
-                    >
-                      {group.items.map(({id, label, iconId, cosmicPos}) => {
-                        const isActive = activeView === id;
-                        return (
-                          <button
-                            key={id}
-                            type="button"
-                            role="menuitem"
-                            onClick={() => handleSelect(id)}
-                            className={`bc-choice-btn bc-choice-btn--left mt-1 first:mt-0 ${isActive ? 'bc-choice-btn--active' : ''}`}
-                          >
-                            <MenuItemIcon iconId={iconId} cosmicPos={cosmicPos} compact />
-                            <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                              {label}
-                            </span>
-                            <SheetCheck active={isActive} />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="hidden flex-1 justify-start px-4 md:flex lg:px-8">
             <button
               type="button"
               onClick={() => {
@@ -459,18 +320,46 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 onToggleOverlay('palette');
               }}
               aria-label="Buscar herramienta o acción rápida (Ctrl+K)"
-              title="Buscar rápido (Ctrl+K)"
-              aria-pressed={activeOverlay === 'palette'}
-              className={`hidden sm:inline-flex bc-icon-btn ${activeOverlay === 'palette' ? 'bc-choice-btn--active' : ''}`}
+              className="flex min-h-[48px] w-full max-w-xs items-center justify-between gap-3 rounded-[10px] border px-4 text-sm transition-colors hover:border-[var(--bc-glass-border-strong)]"
+              style={{
+                backgroundColor: 'var(--bg-subtle)',
+                borderColor: 'var(--bc-glass-border)',
+                color: 'var(--text-secondary)',
+              }}
             >
-              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Buscar…</span>
+              <span className="flex shrink-0 items-center gap-2">
+                <kbd
+                  className="font-code hidden rounded px-1.5 py-0.5 text-[11px] xl:inline"
+                  style={{backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)'}}
+                >
+                  Ctrl+K
+                </kbd>
+                <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </span>
             </button>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="md:hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenGroup(null);
+                  onToggleOverlay('palette');
+                }}
+                aria-label="Buscar herramienta o acción rápida"
+                className={`bc-icon-btn ${activeOverlay === 'palette' ? 'bc-choice-btn--active' : ''}`}
+              >
+                <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
+            </div>
 
             {showInstallButton && (
               <button
                 type="button"
                 onClick={onInstallClick}
-                className="btn-primary flex min-h-[44px] shrink-0 items-center gap-2 px-3 text-sm font-semibold whitespace-nowrap"
+                className="btn-primary flex min-h-[48px] shrink-0 items-center gap-2 px-3 text-sm font-semibold whitespace-nowrap"
               >
                 <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">Instalar</span>
@@ -488,7 +377,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               aria-expanded={comfortOpen}
               aria-controls="panel-rapido"
               aria-label={comfortOpen ? 'Cerrar panel rápido' : 'Abrir panel rápido'}
-              className={`flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold whitespace-nowrap transition-colors ${
+              className={`flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-2 rounded-[10px] border px-3 text-sm font-semibold whitespace-nowrap transition-colors ${
                 comfortOpen ? 'bc-choice-btn--active' : ''
               }`}
               style={
@@ -515,29 +404,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               aria-expanded={settingsOpen}
               aria-controls="panel-ajustes-rapidos"
               aria-label="Abrir ajustes rápidos"
-              title="Ajustes"
+              title="Ajustes rápidos"
               className={`bc-icon-btn ${settingsOpen || activeView === 'settings' ? 'bc-choice-btn--active' : ''}`}
             >
               <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-            </button>
-
-            <button
-              ref={menuBtnRef}
-              type="button"
-              onClick={() => {
-                setOpenGroup(null);
-                onToggleOverlay('menu');
-              }}
-              aria-expanded={menuOpen}
-              aria-controls="menu-movil"
-              aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú de herramientas'}
-              className={`bc-icon-btn md:hidden ${menuOpen ? 'bc-choice-btn--active' : ''}`}
-            >
-              {menuOpen ? (
-                <X className="h-5 w-5" aria-hidden="true" />
-              ) : (
-                <Menu className="h-5 w-5" aria-hidden="true" />
-              )}
             </button>
           </div>
         </div>
@@ -626,7 +496,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 <div
                   role="group"
                   aria-label="Tamaño de letra"
-                  className="flex min-h-[44px] items-center justify-between overflow-hidden rounded-[12px] border"
+                  className="flex min-h-[48px] items-center justify-between overflow-hidden rounded-[12px] border"
                   style={{
                     backgroundColor: 'var(--bc-glass-bg-subtle)',
                     borderColor: 'var(--bc-glass-border)',
@@ -638,7 +508,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                     onClick={() => onChangeTextScale(-1)}
                     disabled={!canShrink}
                     aria-label="Reducir letra"
-                    className="flex min-h-[44px] min-w-[40px] items-center justify-center transition-opacity disabled:opacity-40"
+                    className="flex min-h-[48px] min-w-[44px] items-center justify-center transition-opacity disabled:opacity-40"
                     style={{color: 'var(--text-primary)'}}
                   >
                     <ZoomOut className="h-4 w-4" aria-hidden="true" />
@@ -648,7 +518,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                     data-comfort-control="true"
                     onClick={onResetTextScale}
                     aria-label={`Zoom ${comfort.textScale} por ciento. Toca para restablecer`}
-                    className="font-code flex min-h-[44px] flex-1 items-center justify-center border-x text-xs font-bold tabular-nums"
+                    className="font-code flex min-h-[48px] flex-1 items-center justify-center border-x text-xs font-bold tabular-nums"
                     style={{
                       borderColor: 'var(--bc-glass-border)',
                       color: comfort.textScale === 100 ? 'var(--text-primary)' : 'var(--accent-text)',
@@ -662,7 +532,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                     onClick={() => onChangeTextScale(1)}
                     disabled={!canGrow}
                     aria-label="Aumentar letra"
-                    className="flex min-h-[44px] min-w-[40px] items-center justify-center transition-opacity disabled:opacity-40"
+                    className="flex min-h-[48px] min-w-[44px] items-center justify-center transition-opacity disabled:opacity-40"
                     style={{color: 'var(--text-primary)'}}
                   >
                     <ZoomIn className="h-4 w-4" aria-hidden="true" />
@@ -798,6 +668,17 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    onCloseOverlay();
+                    onOpenSettingsTab?.('diseno');
+                  }}
+                  className="bc-choice-btn"
+                >
+                  <Palette className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Diseño</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     onToggleOverlay('comfort');
                   }}
                   className="bc-choice-btn"
@@ -805,33 +686,25 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Panel rápido</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelect('settings')}
-                  className="bc-choice-btn"
-                >
-                  <Cloud className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Agente y nube</span>
-                </button>
               </div>
             </section>
           </>,
           <button
             type="button"
             onClick={() => handleSelect('settings')}
-            className="btn-primary flex min-h-[44px] w-full items-center justify-center gap-2 px-4 text-sm font-semibold"
+            className="btn-primary flex min-h-[48px] w-full items-center justify-center gap-2 px-4 text-sm font-semibold"
           >
             <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Abrir Ajustes completos</span>
           </button>,
         )}
 
-      {/* MENÚ MÓVIL (hoja inferior vidrio <=85dvh, 2 columnas parejas >=44px) */}
+      {/* PANEL DE APPS (hoja inferior <=85dvh en celular, panel estructurado en computador) */}
       {menuOpen &&
         renderBackdrop(
-          'menu-movil',
-          'Menú',
-          'Cerrar menú',
+          'panel-apps',
+          'Apps',
+          'Cerrar Apps',
           () => menuBtnRef.current?.focus(),
           <>
             <div className="bc-grid-2">
@@ -868,7 +741,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                         )
                       }
                       aria-expanded={expanded}
-                      className="flex min-h-[44px] w-full items-center justify-between border-b pb-1 text-left"
+                      className="flex min-h-[48px] w-full items-center justify-between border-b pb-1 text-left"
                       style={{borderColor: 'var(--bc-glass-border)'}}
                     >
                       <span className="bc-section-label">{group.label}</span>

@@ -8,6 +8,7 @@ import {
   FileCode2,
   FileText,
   FolderOpen,
+  HardDrive,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -33,6 +34,8 @@ import {formatShortDate} from '../lib/performanceMetrics';
 import {formatBytes, type DoctorScanRecord} from '../lib/storage';
 import {HighlightedCode} from '../lib/syntaxHighlight';
 import {PerformancePanel} from './PerformancePanel';
+import {VfsExplorerPanel} from './VfsExplorerPanel';
+import type {VfsState} from '../lib/vfs';
 
 interface MyFilesViewProps {
   onBack: () => void;
@@ -40,6 +43,11 @@ interface MyFilesViewProps {
   onOpenDoctor: () => void;
   onSendToDoctor: (projectName: string, code: string) => void;
   onSendToFormatter: (language: 'html' | 'css' | 'js' | 'json', code: string) => void;
+  vfs?: VfsState;
+  onChangeVfs?: (next: VfsState) => void;
+  initialVfsFileId?: string | null;
+  onNotify?: (title: string, body: string) => void;
+  compactOs?: boolean;
 }
 
 export const MyFilesView: React.FC<MyFilesViewProps> = ({
@@ -48,8 +56,15 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
   onOpenDoctor,
   onSendToDoctor,
   onSendToFormatter,
+  vfs,
+  onChangeVfs,
+  initialVfsFileId = null,
+  onNotify,
+  compactOs = false,
 }) => {
-  const [activeTab, setActiveTab] = useState<'explorer' | 'performance'>('explorer');
+  const [activeTab, setActiveTab] = useState<'vfs' | 'explorer' | 'performance'>(() =>
+    initialVfsFileId || vfs ? 'vfs' : 'explorer',
+  );
   const [sourceLabel, setSourceLabel] = useState<string>('');
   const [entries, setEntries] = useState<VirtualFileEntry[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -235,8 +250,11 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
   const lineCount = fileText ? fileText.split(/\r?\n/).length : 0;
   const fmtLang = selectedEntry?.kind === 'code' ? toFormatterLanguage(selectedEntry.language) : null;
 
+  const isOsVfs = compactOs && activeTab === 'vfs' && Boolean(vfs && onChangeVfs);
+
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 sm:py-7">
+    <div className={isOsVfs ? 'bcos-fill w-full' : `mx-auto w-full max-w-6xl ${compactOs ? 'px-3 py-2.5' : 'px-4 py-5 sm:px-6 sm:py-7'}`}>
+      {!compactOs && (
       <header
         className="cosmic-header-banner rounded-2xl p-4 sm:px-5 sm:py-4"
         style={{'--cosmic-pos': '44% 58%'} as React.CSSProperties}
@@ -272,20 +290,23 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
           </span>
         </div>
       </header>
+      )}
 
-      {/* Barra unificada de pestañas y acciones */}
-      <div className="calm-surface mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
+      {/* Barra unificada de pestañas y acciones (oculta en OS VFS porque vive en el rail izquierdo) */}
+      {!isOsVfs && (
+      <div className={`calm-surface flex flex-wrap items-center justify-between gap-2.5 rounded-2xl ${compactOs ? 'p-2.5' : 'mt-4 p-3'}`}>
         <div
           role="tablist"
           aria-label="Secciones de Mis Archivos y Rendimiento"
-          className="flex gap-1 rounded-xl p-1"
+          className="grid w-full grid-cols-3 gap-1 rounded-xl p-1 sm:flex sm:w-auto"
           style={{backgroundColor: 'var(--bg-subtle)'}}
         >
           {(
             [
-              {id: 'explorer', label: 'Explorador', Icon: FolderOpen},
-              {id: 'performance', label: 'Rendimiento', Icon: BarChart3},
-            ] as const
+              ...(vfs && onChangeVfs ? [{id: 'vfs' as const, label: 'Espacio Virtual', Icon: HardDrive}] : []),
+              {id: 'explorer' as const, label: 'Explorador', Icon: FolderOpen},
+              {id: 'performance' as const, label: 'Rendimiento', Icon: BarChart3},
+            ]
           ).map(({id, label, Icon}) => {
             const active = activeTab === id;
             return (
@@ -295,14 +316,14 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(id)}
-                className="b3-tab-btn flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold whitespace-nowrap sm:text-sm"
+                className="b3-tab-btn flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-semibold whitespace-nowrap sm:gap-1.5 sm:px-3.5 sm:text-sm"
                 style={{
                   backgroundColor: active ? 'var(--accent)' : 'transparent',
-                  color: active ? '#FFFFFF' : 'var(--text-secondary)',
+                  color: active ? 'var(--accent-fg, #0B1730)' : 'var(--text-secondary)',
                 }}
               >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {label}
+                <Icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
+                <span className="truncate">{label}</span>
               </button>
             );
           })}
@@ -313,8 +334,8 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
             type="button"
             onClick={() => void handleOpenFolder()}
             disabled={loadingList}
-            className="b3-tab-btn flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white whitespace-nowrap disabled:opacity-60 sm:text-sm"
-            style={{backgroundColor: 'var(--accent)'}}
+            className="b3-tab-btn flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold whitespace-nowrap disabled:opacity-60 sm:text-sm"
+            style={{backgroundColor: 'var(--accent)', color: 'var(--accent-fg, #0B1730)'}}
           >
             <FolderOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
             {loadingList ? 'Leyendo...' : 'Abrir carpeta'}
@@ -367,8 +388,9 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
           />
         </div>
       </div>
+      )}
 
-      {entries.length > 0 && (
+      {!isOsVfs && entries.length > 0 && (
         <div className="b3-stagger mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <div className="b3-kpi-card rounded-xl px-3.5 py-2.5">
             <p className="text-[11px] font-medium" style={{color: 'var(--text-muted)'}}>Origen</p>
@@ -442,8 +464,19 @@ export const MyFilesView: React.FC<MyFilesViewProps> = ({
         </ul>
       )}
 
-      <div key={activeTab} className="b3-panel-in mt-4">
-        {activeTab === 'performance' ? (
+      <div key={activeTab} className={isOsVfs ? 'bcos-fill' : 'b3-panel-in mt-4'}>
+        {activeTab === 'vfs' && vfs && onChangeVfs ? (
+          <VfsExplorerPanel
+            vfs={vfs}
+            onChangeVfs={onChangeVfs}
+            initialFileId={initialVfsFileId}
+            onOpenInFormatter={onSendToFormatter}
+            onSendToDoctor={onSendToDoctor}
+            onNotify={onNotify}
+            compactOs={compactOs}
+            onOpenExternalTab={compactOs ? (t) => setActiveTab(t) : undefined}
+          />
+        ) : activeTab === 'performance' ? (
           <PerformancePanel
             entries={entries}
             sourceLabel={sourceLabel}

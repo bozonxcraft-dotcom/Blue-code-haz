@@ -1,101 +1,98 @@
 import React from 'react';
-import {Home, Search, Settings} from 'lucide-react';
-import {MENU_GROUPS, type AppView} from './AppHeader';
-import {ToolCosmicIcon} from './ToolCosmicIcon';
+import {FolderOpen, Home, LayoutGrid, Search, Settings} from 'lucide-react';
+import type {ActiveOverlay, AppView} from './AppHeader';
 
 interface DesktopSidebarProps {
   activeView: AppView;
+  activeOverlay?: ActiveOverlay;
   onNavigate: (view: AppView) => void;
+  onToggleApps?: () => void;
   onOpenCommandPalette?: () => void;
 }
 
-/** Menú lateral izquierdo fijo desde 1024 px (lg:), oculto en celular y en Modo Escritorio. */
+/**
+ * Riel lateral compacto (72 px) para computador (>= lg), inspirado en la consola
+ * estructurada: 4 accesos principales (Inicio, Archivos, Apps, Ajustes) + búsqueda rápida.
+ */
 export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   activeView,
+  activeOverlay = 'none',
   onNavigate,
+  onToggleApps,
   onOpenCommandPalette,
-}) => (
-  <aside
-    aria-label="Navegación lateral"
-    className="bc-glass-header hidden shrink-0 flex-col border-r px-3 py-4 lg:sticky lg:top-16 lg:flex lg:h-[calc(100dvh-4rem)] lg:w-60 lg:overflow-y-auto xl:w-64"
-  >
-    <div className="space-y-2">
-      <button
-        type="button"
-        onClick={() => onNavigate('home')}
-        aria-current={activeView === 'home' ? 'page' : undefined}
-        className={`bc-choice-btn bc-choice-btn--left ${activeView === 'home' ? 'bc-choice-btn--active' : ''}`}
-      >
-        <Home className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="truncate">{activeView === 'home' ? '✓ Inicio' : 'Inicio'}</span>
-      </button>
+}) => {
+  const appsOpen = activeOverlay === 'apps' || activeOverlay === 'menu';
+
+  const navItems: ReadonlyArray<{
+    id: 'home' | 'files' | 'apps' | 'settings';
+    label: string;
+    active: boolean;
+    Icon: React.FC<{className?: string; 'aria-hidden'?: boolean}>;
+    onClick: () => void;
+  }> = [
+    {
+      id: 'home',
+      label: 'Inicio',
+      active: activeView === 'home' && !appsOpen,
+      Icon: Home,
+      onClick: () => onNavigate('home'),
+    },
+    {
+      id: 'files',
+      label: 'Archivos',
+      active: activeView === 'files' && !appsOpen,
+      Icon: FolderOpen,
+      onClick: () => onNavigate('files'),
+    },
+    {
+      id: 'apps',
+      label: 'Apps',
+      active: appsOpen,
+      Icon: LayoutGrid,
+      onClick: () => (onToggleApps ? onToggleApps() : onNavigate('toolbox')),
+    },
+    {
+      id: 'settings',
+      label: 'Ajustes',
+      active: activeView === 'settings' && !appsOpen,
+      Icon: Settings,
+      onClick: () => onNavigate('settings'),
+    },
+  ];
+
+  return (
+    <aside
+      aria-label="Navegación lateral"
+      className="bc-glass-header hidden shrink-0 flex-col items-center gap-3 border-r py-4 lg:sticky lg:top-16 lg:flex lg:h-[calc(100dvh-4rem)] lg:w-[72px]"
+    >
+      <nav aria-label="Accesos principales" className="flex flex-1 flex-col items-center gap-3">
+        {navItems.map(({id, label, active, Icon, onClick}) => (
+          <button
+            key={id}
+            type="button"
+            onClick={onClick}
+            aria-label={label}
+            title={label}
+            aria-current={id !== 'apps' && active ? 'page' : undefined}
+            aria-expanded={id === 'apps' ? appsOpen : undefined}
+            className={`bc-rail-btn ${active ? 'bc-rail-btn--active' : ''}`}
+          >
+            <Icon className="h-5 w-5 shrink-0" aria-hidden />
+          </button>
+        ))}
+      </nav>
 
       {onOpenCommandPalette && (
         <button
           type="button"
           onClick={onOpenCommandPalette}
-          aria-label="Abrir búsqueda rápida (Ctrl+K)"
-          className="bc-choice-btn bc-choice-btn--left justify-between text-xs"
-          style={{color: 'var(--text-secondary)'}}
+          aria-label="Buscar herramienta (Ctrl+K)"
+          title="Buscar (Ctrl+K)"
+          className="bc-rail-btn mt-auto"
         >
-          <span className="flex items-center gap-2">
-            <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Buscar…</span>
-          </span>
-          <kbd
-            className="font-code rounded px-1.5 py-0.5 text-[10px]"
-            style={{backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)'}}
-          >
-            Ctrl+K
-          </kbd>
+          <Search className="h-5 w-5 shrink-0" aria-hidden />
         </button>
       )}
-    </div>
-
-    <nav aria-label="Herramientas por categoría" className="mt-5 space-y-4">
-      {MENU_GROUPS.map((group) => (
-        <div key={group.id} className="space-y-1">
-          <p className="bc-section-label px-2">{group.label}</p>
-          <ul className="space-y-1">
-            {group.items.map(({id, label, iconId, cosmicPos}) => {
-              const isActive = activeView === id;
-              return (
-                <li key={id}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`bc-choice-btn bc-choice-btn--left px-2.5 text-sm ${
-                      isActive ? 'bc-choice-btn--active' : 'border-transparent bg-transparent'
-                    }`}
-                  >
-                    {iconId && cosmicPos ? (
-                      <ToolCosmicIcon
-                        id={iconId}
-                        cosmicPos={cosmicPos}
-                        sizeClass="h-6 w-6"
-                        imgClassName="rounded-[6px]"
-                      />
-                    ) : (
-                      <span
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border"
-                        style={{
-                          backgroundColor: 'var(--bg-subtle)',
-                          borderColor: 'var(--border-hairline)',
-                          color: 'var(--accent-text)',
-                        }}
-                      >
-                        <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-                      </span>
-                    )}
-                    <span className="truncate">{isActive ? `✓ ${label}` : label}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </nav>
-  </aside>
-);
+    </aside>
+  );
+};

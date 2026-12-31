@@ -1,12 +1,11 @@
 (function () {
   try {
     var saved = localStorage.getItem('bluecodet:theme');
-    var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    var isDark = saved ? saved === 'dark' : prefersDark;
+    var isDark = saved ? saved === 'dark' : true;
     if (isDark) {
       document.documentElement.classList.add('dark');
       var meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', '#060D1A');
+      if (meta) meta.setAttribute('content', '#0B1730');
     }
 
     var comfortRaw = localStorage.getItem('bluecodet:comfort');

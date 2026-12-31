@@ -43,6 +43,7 @@ export interface BlueWolfCompanionProps {
   desktopMode: boolean;
   adminActive: boolean;
   overlayBlocked?: boolean;
+  hideLauncher?: boolean;
   dialogOpen?: boolean;
   onDialogOpenChange?: (open: boolean) => void;
   onAdminToken: (token: string) => void;
@@ -81,40 +82,42 @@ const REACTION_LINES: Record<Exclude<WolfReaction, 'none'>, Record<WolfTone, Rea
   },
 };
 
-function findCardPerch(
-  current: {xPct: number; yPct: number},
-  desktopMode: boolean,
-): {xPct: number; yPct: number} | null {
+const hitR = (x: number, y: number, r: DOMRect) => x + 52 > r.left && x < r.right + 4 && y + 52 > r.top && y < r.bottom + 4;
+const blockedRs = () => typeof document === 'undefined' ? [] : [...document.querySelectorAll('.bcos-topbar,.bcos-dock,.bcos-sidebar--open,[role="dialog"],button[aria-label*="Blogguer"]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+const sideMinX = (vw: number) => {
+  const s = vw >= 768 ? document.querySelector('.bcos-sidebar') : null;
+  return s ? s.getBoundingClientRect().right + 8 : 8;
+};
+
+function avoidCollisions(xPct: number, yPct: number, desktopMode: boolean): {xPct: number; yPct: number} {
+  const b = clampWolfPosition(xPct, yPct, desktopMode);
+  if (typeof window === 'undefined') return b;
+  const vw = window.innerWidth || 1024, vh = window.innerHeight || 768, mx = sideMinX(vw);
+  let x = Math.max(mx, Math.min(vw - 58, (b.xPct / 100) * vw)), y = (b.yPct / 100) * vh;
+  for (const r of blockedRs()) {
+    if (!hitR(x, y, r)) continue;
+    if (r.top > vh * 0.5) y = Math.min(y, r.top - 56);
+    else if (r.bottom < vh * 0.25) y = Math.max(y, r.bottom + 8);
+    else x = x + 24 < r.left + r.width / 2 ? Math.max(mx, r.left - 56) : Math.min(vw - 58, r.right + 8);
+  }
+  return clampWolfPosition((x / vw) * 100, (y / vh) * 100, desktopMode);
+}
+
+function findCardPerch(cur: {xPct: number; yPct: number}, desktopMode: boolean): {xPct: number; yPct: number} | null {
   if (typeof document === 'undefined') return null;
-  const vw = window.innerWidth || 1024;
-  // En celular/pantallas angostas Robetbot permanece en su margen seguro sin saltar sobre texto ni botones
-  if (vw < 768) return null;
-  const vh = window.innerHeight || 768;
-  const safeLeftXPct = vw >= 1024 ? 1.5 : 2;
-  const nodes = document.querySelectorAll('main section, main article');
-  const spots: Array<{xPct: number; yPct: number; dist: number}> = [];
-
-  nodes.forEach((node) => {
-    if (node.closest('[role="dialog"], [role="menu"]')) return;
-    const rect = node.getBoundingClientRect();
-    if (rect.width < 120 || rect.height < 64) return;
-    if (rect.top < 112 || rect.top > vh - 140) return;
-    // Solo se posa en el margen exterior (izquierda o derecha libre), nunca encima del texto ni de botones
-    const candidates = [rect.left - 58, rect.right + 10].filter(
-      (x) => x >= 12 && x <= vw - 68,
-    );
-    for (const x of candidates) {
-      const xPct = Math.max(safeLeftXPct, (x / vw) * 100);
-      const yPct = (rect.top / vh) * 100;
-      const clamped = clampWolfPosition(xPct, yPct, desktopMode);
-      const dist = Math.hypot(clamped.xPct - current.xPct, clamped.yPct - current.yPct);
-      if (dist >= 10) spots.push({...clamped, dist});
-    }
+  const vw = window.innerWidth || 1024, vh = window.innerHeight || 768, mx = sideMinX(vw), br = blockedRs();
+  const raw: Array<[number, number]> = [[mx,66],[vw-60,66],[vw/2-24,66],[mx,vh*.44],[vw-60,vh*.44],[mx,vh*.68],[vw-60,vh*.64]];
+  document.querySelectorAll('.bcos-window,main section,main article').forEach((n) => {
+    if (n.closest('[role="dialog"],[role="menu"]')) return;
+    const r = n.getBoundingClientRect();
+    if (r.width >= 110 && r.height >= 56 && r.top >= 54 && r.top <= vh - 120)
+      raw.push([r.left + 12, Math.max(58, r.top - 48)], [r.right - 72, Math.max(58, r.top - 48)], [r.left - 56, r.top + 8], [r.right + 8, r.top + 8]);
   });
-
-  if (spots.length === 0) return null;
-  const picked = spots[Math.floor(Math.random() * spots.length)];
-  return {xPct: picked.xPct, yPct: picked.yPct};
+  const ok = raw
+    .filter(([x, y]) => x >= mx - 2 && x <= vw - 56 && y >= 54 && y <= vh - 110 && !br.some((r) => hitR(x, y, r)))
+    .map(([x, y]) => clampWolfPosition((x / vw) * 100, (y / vh) * 100, desktopMode))
+    .filter((c) => Math.hypot(c.xPct - cur.xPct, c.yPct - cur.yPct) >= 12);
+  return ok.length ? ok[Math.floor(Math.random() * ok.length)] : null;
 }
 
 function pickLine(list: ReadonlyArray<string>): string {
@@ -126,6 +129,7 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
   desktopMode,
   adminActive,
   overlayBlocked = false,
+  hideLauncher = false,
   dialogOpen,
   onDialogOpenChange,
   onAdminToken,
@@ -330,21 +334,18 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
   const triggerMove = useCallback(
     (mode: 'walk' | 'run', minStep: number, maxStep: number, durationMs: number) => {
       if (reducedMotion()) return false;
-      // En móvil o tablet angosto se mantiene quieto en el margen seguro para no tapar texto ni botones
-      if (typeof window !== 'undefined' && window.innerWidth < 768) return false;
       const curr = wanderPosRef.current ?? {
         xPct: stateRef.current.xPct,
         yPct: stateRef.current.yPct,
       };
-      const goLeft =
-        curr.xPct > 56 ? true : curr.xPct < 28 ? false : Math.random() < 0.5;
+      const goLeft = curr.xPct > 56 ? true : curr.xPct < 24 ? false : Math.random() < 0.5;
       const stepX = minStep + Math.random() * (maxStep - minStep);
-      const target = clampWolfPosition(
+      const target = avoidCollisions(
         curr.xPct + (goLeft ? -stepX : stepX),
-        curr.yPct + (Math.random() - 0.5) * 14,
+        curr.yPct + (Math.random() - 0.5) * 28,
         desktopMode,
       );
-      if (Math.abs(target.xPct - curr.xPct) < 3) return false;
+      if (Math.hypot(target.xPct - curr.xPct, target.yPct - curr.yPct) < 5) return false;
       window.clearTimeout(reactionTimerRef.current);
       setFacingLeft(target.xPct < curr.xPct);
       setWanderPos(target);
@@ -651,16 +652,16 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
 
         lastIdleActionRef.current = picked;
         setIdleAction(picked);
-        const duration = picked === 'scratch' ? 2350 : 1950;
+        const duration = picked === 'scratch' ? 2100 : 1750;
         endTimer = window.setTimeout(() => {
           if (cancelled) return;
           setIdleAction('none');
-          scheduleNext(5400 + Math.random() * 2400);
+          scheduleNext(3600 + Math.random() * 1900);
         }, duration);
       }, delayMs);
     };
 
-    scheduleNext(2200);
+    scheduleNext(1600);
     return () => {
       cancelled = true;
       window.clearTimeout(nextTimer);
@@ -1026,14 +1027,6 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
   const renderedPos = wanderPos ?? {xPct: state.xPct, yPct: state.yPct};
   const openLeftSide = renderedPos.xPct >= 78;
   const openBelow = renderedPos.yPct < 38;
-  const [isCompactMobile, setIsCompactMobile] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth < 640,
-  );
-  useEffect(() => {
-    const onResize = () => setIsCompactMobile(window.innerWidth < 640);
-    window.addEventListener('resize', onResize, {passive: true});
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
 
   // clockTick fuerza reevaluación nocturna cada 5 min sin escribir en disco
   const nowDate = clockTick >= 0 ? new Date() : new Date();
@@ -1164,6 +1157,7 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
 
   // Botón discreto para mostrar de nuevo a Robetbot si fue ocultado
   if (!state.setupDone || !state.visible) {
+    if (hideLauncher && !bubbleOpen) return null;
     return (
       <button
         type="button"
@@ -1179,10 +1173,10 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
         tabIndex={overlayBlocked ? -1 : undefined}
         aria-label="Mostrar mascota Robetbot"
         title="Mostrar Robetbot"
-        className={`bc-glass-panel fixed left-3 z-30 flex min-h-[44px] items-center gap-2 px-3 text-xs font-semibold transition-all duration-150 ${
+        className={`bc-glass-panel fixed left-3 z-30 flex min-h-[48px] items-center gap-2 px-3 text-xs font-semibold transition-all duration-150 ${
           desktopMode
-            ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))]'
-            : 'bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))]'
+            ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))]'
+            : 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:bottom-5'
         } ${overlayBlocked ? 'pointer-events-none scale-95 opacity-0' : 'opacity-100'}`}
         style={{
           color: 'var(--accent-text)',
@@ -1201,21 +1195,16 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
         overlayBlocked ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
       style={{
-        left: isCompactMobile ? '12px' : `${renderedPos.xPct}%`,
-        bottom: isCompactMobile
-          ? desktopMode
-            ? 'calc(4.5rem + env(safe-area-inset-bottom, 0px))'
-            : 'calc(0.75rem + env(safe-area-inset-bottom, 0px))'
-          : undefined,
-        top: isCompactMobile ? undefined : `${renderedPos.yPct}%`,
+        left: `${renderedPos.xPct}%`,
+        top: `${renderedPos.yPct}%`,
         touchAction: 'none',
         transition:
-          !isDragging && !isCompactMobile && idleAction === 'jump'
+          !isDragging && idleAction === 'jump'
             ? 'left 0.82s cubic-bezier(0.22, 1, 0.36, 1), top 0.82s cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease'
-            : !isDragging && !isCompactMobile && idleAction === 'run'
-              ? 'left 1.95s cubic-bezier(0.35, 0, 0.25, 1), top 1.95s ease-in-out, opacity 150ms ease'
-              : !isDragging && !isCompactMobile && idleAction === 'walk'
-                ? 'left 2.4s ease-in-out, top 2.4s ease-in-out, opacity 150ms ease'
+            : !isDragging && idleAction === 'run'
+              ? 'left 1.85s cubic-bezier(0.35, 0, 0.25, 1), top 1.85s ease-in-out, opacity 150ms ease'
+              : !isDragging && idleAction === 'walk'
+                ? 'left 2.3s ease-in-out, top 2.3s ease-in-out, opacity 150ms ease'
                 : 'opacity 150ms ease',
       }}
     >
@@ -1496,8 +1485,8 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
         <div
           aria-live="polite"
           className={`bc-glass-panel b3-popover-in pointer-events-none absolute z-10 w-[min(68vw,230px)] px-3 py-2 ${
-            isCompactMobile || !(openLeftSide || renderedPos.xPct > 45) ? 'left-0' : 'right-0'
-          } ${isCompactMobile || !openBelow ? 'bottom-[54px]' : 'top-[54px]'}`}
+            renderedPos.xPct > 45 ? 'right-0' : 'left-0'
+          } ${openBelow ? 'top-[54px]' : 'bottom-[54px]'}`}
           style={{
             borderColor: 'var(--bc-active-border)',
           }}
@@ -1548,6 +1537,7 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
       )}
 
       {/* Mascota pequeña, sin círculo, con brillo suave flotando sobre el fondo liso */}
+      {!hideLauncher && (
       <button
         ref={wolfBtnRef}
         type="button"
@@ -1574,6 +1564,7 @@ export const BlueWolfCompanion: React.FC<BlueWolfCompanionProps> = ({
           />
         </span>
       </button>
+      )}
     </div>
   );
 };

@@ -5,12 +5,37 @@ import {DesktopSidebar} from './components/DesktopSidebar';
 import {ErrorBoundary} from './components/ErrorBoundary';
 import {HomeView} from './components/HomeView';
 import {IOSInstallModal} from './components/IOSInstallModal';
+import {MobileBottomNav} from './components/MobileBottomNav';
+import {OsBootLoader} from './components/OsBootLoader';
 import {PWABanners} from './components/PWABanners';
 import {FloatingAgentLauncher} from './components/SleepingAgentBadge';
-import {BlueWolfLoader, WolfNavRunner} from './components/BlueWolfAvatar';
+import {WolfNavRunner} from './components/BlueWolfAvatar';
 import {WolfOverlay} from './components/WolfOverlay';
 import type {WolfMood} from './lib/wolfMascot';
 import {TermModal} from './components/TermModal';
+import {
+  applyOsDensity,
+  closeOsWindow,
+  focusOsWindow,
+  loadOsKernel,
+  makeNotification,
+  moveOsWindow,
+  openOsWindow,
+  resizeOsWindow,
+  saveOsKernel,
+  setOsWindowMode,
+  type OsDensity,
+  type OsIconPosition,
+  type OsKernelSnapshot,
+  type OsNotification,
+  type OsWindowStateMode,
+} from './lib/osKernel';
+import {
+  loadVfs,
+  saveVfs,
+  vfsCreateFile,
+  type VfsState,
+} from './lib/vfs';
 import {loadFullRepoPref, probeAgentStatus} from './lib/agentClient';
 import {formatLimitMb, getTextLimits, readFileTextInChunks} from './lib/chunkedText';
 import {getLocalItem, setLocalItem} from './lib/localDb';
@@ -36,6 +61,17 @@ import {
   type AmbientPreset,
   type ComfortState,
 } from './lib/comfort';
+import {
+  applyDesignPrefs,
+  clearDesignPrefs,
+  deleteBackgroundImage,
+  getGradientCss,
+  loadBackgroundImageUrl,
+  loadDesignPrefs,
+  processAndSaveBackgroundImage,
+  saveDesignPrefs,
+  type DesignPrefs,
+} from './lib/designPrefs';
 import type {ContainmentState, ContextSnapshot} from './lib/containment';
 import {
   findAnyMissionById,
@@ -126,30 +162,39 @@ const SettingsAdminView = lazy(() =>
 const ToolboxView = lazy(() =>
   import('./components/ToolboxView').then((m) => ({default: m.ToolboxView})),
 );
-const DesktopHome = lazy(() =>
-  import('./components/DesktopShell').then((m) => ({default: m.DesktopHome})),
-);
-const DesktopTaskbar = lazy(() =>
-  import('./components/DesktopShell').then((m) => ({default: m.DesktopTaskbar})),
-);
-const DesktopWindowFrame = lazy(() =>
-  import('./components/DesktopShell').then((m) => ({default: m.DesktopWindowFrame})),
-);
 const CommandPalette = lazy(() =>
   import('./components/CommandPalette').then((m) => ({default: m.CommandPalette})),
 );
 const BlueWolfCompanion = lazy(() =>
   import('./components/BlueWolfMascot').then((m) => ({default: m.BlueWolfCompanion})),
 );
+const OsTopBar = lazy(() =>
+  import('./components/OsShell').then((m) => ({default: m.OsTopBar})),
+);
+const OsSidebar = lazy(() =>
+  import('./components/OsShell').then((m) => ({default: m.OsSidebar})),
+);
+const OsDock = lazy(() =>
+  import('./components/OsShell').then((m) => ({default: m.OsDock})),
+);
+const OsFloatingWindow = lazy(() =>
+  import('./components/OsShell').then((m) => ({default: m.OsFloatingWindow})),
+);
+const OsDesktopCanvas = lazy(() =>
+  import('./components/OsShell').then((m) => ({default: m.OsDesktopCanvas})),
+);
 
-const DESKTOP_MODE_KEY = 'blue-codet:desktop-mode';
+const OS_SHELL_KEY = 'bluecodet:os-shell:v1';
 
-function loadDesktopMode(): boolean {
+function loadOsShellEnabled(): boolean {
   try {
-    return getLocalItem(DESKTOP_MODE_KEY) === '1';
+    const raw = getLocalItem(OS_SHELL_KEY);
+    if (raw === '0') return false;
+    if (raw === '1') return true;
   } catch {
-    return false;
+    // ignore
   }
+  return true;
 }
 
 function getViewWolfMood(view?: AppView): WolfMood {
@@ -160,7 +205,8 @@ function getViewWolfMood(view?: AppView): WolfMood {
 }
 
 function ViewLoadingFallback({view}: {view?: AppView}) {
-  return <BlueWolfLoader label="Cargando herramienta…" mood={getViewWolfMood(view)} />;
+  void view;
+  return <OsBootLoader compact label="Abriendo aplicación…" />;
 }
 
 const MODE_B3_MODEL: Record<AppView, string> = {
@@ -180,12 +226,44 @@ const MODE_B3_MODEL: Record<AppView, string> = {
 
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>('home');
-  const [desktopMode, setDesktopMode] = useState<boolean>(() => loadDesktopMode());
-  const [openWindows, setOpenWindows] = useState<AppView[]>([]);
-  const [minimizedWindows, setMinimizedWindows] = useState<AppView[]>([]);
-  const [windowMaximized, setWindowMaximized] = useState<boolean>(false);
+  const [osShellEnabled, setOsShellEnabled] = useState<boolean>(() => loadOsShellEnabled());
+  const [showBootLoader, setShowBootLoader] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+  const [botGreetingOpen, setBotGreetingOpen] = useState<boolean>(true);
+  const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
+  const [vfs, setVfs] = useState<VfsState>(() => loadVfs());
+  const [vfsInitialFileId, setVfsInitialFileId] = useState<string | null>(null);
+  const [osKernel, setOsKernel] = useState<OsKernelSnapshot>(() => {
+    const loaded = loadOsKernel();
+    if (loaded.windows.length > 0) return loaded;
+    // Arranque inicial fiel a la imagen: saludo arriba + ventanas escalonadas + Casilla 3 (Aprende)
+    let init = openOsWindow(loaded, 'formatter');
+    init = openOsWindow(init, 'files');
+    init = openOsWindow(init, 'learn');
+    init = setOsWindowMode(init, 'win-learn', 'minimized');
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      init = setOsWindowMode(init, 'win-formatter', 'minimized');
+      init = setOsWindowMode(init, 'win-files', 'minimized');
+    } else {
+      init = focusOsWindow(init, 'win-files');
+    }
+    return init;
+  });
+  const [winHistory, setWinHistory] = useState<{stack: string[]; idx: number}>({
+    stack: ['win-formatter', 'win-files'],
+    idx: 1,
+  });
+  const [notifications, setNotifications] = useState<OsNotification[]>(() => [
+    makeNotification('Blue Codet OS listo', 'Sistema offline iniciado con VFS y ventanas activas.'),
+  ]);
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
   const [comfort, setComfort] = useState<ComfortState>(() => loadComfortState());
+  const [designPrefs, setDesignPrefs] = useState<DesignPrefs>(() => loadDesignPrefs());
+  const [customBgUrl, setCustomBgUrl] = useState<string | null>(null);
+  const customBgUrlRef = useRef<string | null>(null);
+  customBgUrlRef.current = customBgUrl;
   const [converter, setConverter] = useState<ConverterState>(() => loadConverterState());
   const [qr, setQr] = useState<QrState>(() => loadQrState());
   const [formatter, setFormatter] = useState<FormatterState>(() => loadFormatterState());
@@ -236,7 +314,7 @@ export default function App() {
     setActiveOverlay((prev) => (prev === next ? 'none' : next));
   }, []);
   const [settingsTabRequest, setSettingsTabRequest] = useState<{
-    tab: 'mascota';
+    tab: 'mascota' | 'diseno';
     seq: number;
   } | null>(null);
   const [navRunSeq, setNavRunSeq] = useState<number>(1);
@@ -322,6 +400,57 @@ export default function App() {
   }, [containment]);
 
   useEffect(() => {
+    saveVfs(vfs);
+  }, [vfs]);
+
+  useEffect(() => {
+    saveOsKernel(osKernel);
+    applyOsDensity(osKernel.density);
+  }, [osKernel]);
+
+  useEffect(() => {
+    try {
+      setLocalItem(OS_SHELL_KEY, osShellEnabled ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [osShellEnabled]);
+
+  const pushNotification = useCallback((title: string, body: string) => {
+    setNotifications((prev) => [makeNotification(title, body), ...prev.slice(0, 14)]);
+  }, []);
+
+  const handleSaveToVfs = useCallback(
+    (filename: string, content: string) => {
+      setVfs((prev) => {
+        const parent = prev.nodes.some((n) => n.id === 'f-code') ? 'f-code' : 'root';
+        const {state} = vfsCreateFile(prev, parent, filename, content);
+        return state;
+      });
+      pushNotification('Guardado en VFS', `Se creó «${filename}» en Proyectos/Código.`);
+    },
+    [pushNotification],
+  );
+
+  const handleToggleDensity = useCallback(() => {
+    setOsKernel((prev) => ({
+      ...prev,
+      density: prev.density === 'compact' ? 'comfortable' : 'compact',
+    }));
+  }, []);
+
+  const handleChangeDensity = useCallback((density: OsDensity) => {
+    setOsKernel((prev) => ({...prev, density}));
+  }, []);
+
+  const handleMoveOsIcon = useCallback((appId: AppView, pos: OsIconPosition) => {
+    setOsKernel((prev) => ({
+      ...prev,
+      iconPositions: {...prev.iconPositions, [appId]: pos},
+    }));
+  }, []);
+
+  useEffect(() => {
     void requestPersistentStorage();
   }, []);
 
@@ -345,12 +474,7 @@ export default function App() {
       setActiveOverlay('none');
       setActiveView(view);
       if (view !== 'home') {
-        setOpenWindows((prev) =>
-          prev.includes(view) ? prev : [...prev.slice(-5), view],
-        );
-        setMinimizedWindows((prev) =>
-          prev.includes(view) ? prev.filter((id) => id !== view) : prev,
-        );
+        setOsKernel((prev) => openOsWindow(prev, view));
         setAdaptive((prev) => recordToolVisit(prev, view, learning));
         window.scrollTo({top: 0, behavior: 'auto'});
       }
@@ -359,44 +483,6 @@ export default function App() {
       });
     },
     [activeView, learning],
-  );
-
-  const handleMinimizeWindow = useCallback(
-    (view: AppView) => {
-      if (view === 'home') return;
-      setMinimizedWindows((prev) => (prev.includes(view) ? prev : [...prev, view]));
-      if (activeView === view) {
-        restoreHomeScrollRef.current = true;
-        setActiveView('home');
-      }
-    },
-    [activeView],
-  );
-
-  const handleCloseWindow = useCallback(
-    (view: AppView) => {
-      const nextOpen = openWindows.filter((id) => id !== view);
-      const nextMin = minimizedWindows.filter((id) => id !== view);
-      setOpenWindows(nextOpen);
-      setMinimizedWindows(nextMin);
-      if (activeView === view) {
-        const fallback =
-          [...nextOpen].reverse().find((id) => !nextMin.includes(id)) ?? 'home';
-        setActiveView(fallback);
-      }
-    },
-    [activeView, minimizedWindows, openWindows],
-  );
-
-  const handleSelectWindow = useCallback(
-    (view: AppView) => {
-      if (activeView === view) {
-        handleMinimizeWindow(view);
-      } else {
-        handleNavigate(view);
-      }
-    },
-    [activeView, handleMinimizeWindow, handleNavigate],
   );
 
   useEffect(() => {
@@ -415,12 +501,82 @@ export default function App() {
   }, [comfort]);
 
   useEffect(() => {
-    try {
-      setLocalItem(DESKTOP_MODE_KEY, desktopMode ? '1' : '0');
-    } catch {
-      // Sin espacio o almacenamiento bloqueado: seguimos en memoria.
-    }
-  }, [desktopMode]);
+    applyDesignPrefs(designPrefs, theme);
+  }, [designPrefs, theme]);
+
+  useEffect(() => {
+    let active = true;
+    void loadBackgroundImageUrl().then((url) => {
+      if (!active) {
+        if (url) URL.revokeObjectURL(url);
+        return;
+      }
+      if (url) setCustomBgUrl(url);
+    });
+    return () => {
+      active = false;
+      if (customBgUrlRef.current) {
+        URL.revokeObjectURL(customBgUrlRef.current);
+      }
+    };
+  }, []);
+
+  const handleUpdateDesignPrefs = useCallback((patch: Partial<DesignPrefs>) => {
+    setDesignPrefs((prev) => {
+      const next = {...prev, ...patch};
+      saveDesignPrefs(next);
+      return next;
+    });
+  }, []);
+
+  const handleUploadDesignBg = useCallback(async (file: File) => {
+    const saved = await processAndSaveBackgroundImage(file);
+    setCustomBgUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return saved.objectUrl;
+    });
+    setDesignPrefs((prev) => {
+      const next: DesignPrefs = {
+        ...prev,
+        bgType: 'image',
+        customImageMeta: {
+          width: saved.width,
+          height: saved.height,
+          bytes: saved.bytes,
+        },
+      };
+      saveDesignPrefs(next);
+      return next;
+    });
+  }, []);
+
+  const handleRemoveDesignBg = useCallback(async () => {
+    await deleteBackgroundImage();
+    setCustomBgUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setDesignPrefs((prev) => {
+      const next: DesignPrefs = {
+        ...prev,
+        bgType: prev.bgType === 'image' ? 'cosmos' : prev.bgType,
+        customImageMeta: null,
+      };
+      saveDesignPrefs(next);
+      return next;
+    });
+  }, []);
+
+  const handleResetDesign = useCallback(async () => {
+    await deleteBackgroundImage();
+    setCustomBgUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    const next = clearDesignPrefs();
+    setDesignPrefs(next);
+    setComfort((prev) => ({...prev, textScale: 100}));
+  }, []);
 
   useEffect(() => {
     if (!comfort.musicEnabled) {
@@ -466,7 +622,7 @@ export default function App() {
   }, [comfort.soundEnabled, toggleOverlay]);
 
   const handleToggleDesktopMode = useCallback(() => {
-    setDesktopMode((prev) => {
+    setOsShellEnabled((prev) => {
       const next = !prev;
       if (comfort.soundEnabled) playSoftSound(next ? 'toggleOn' : 'toggleOff');
       return next;
@@ -798,18 +954,167 @@ export default function App() {
     );
   }
 
+  const renderAppModule = (appId: AppView, onCloseOrBack: () => void, compactOs = false) => (
+    <>
+      {appId === 'converter' && (
+        <ConverterView state={converter} onChange={setConverter} onBack={onCloseOrBack} />
+      )}
+      {appId === 'qr' && (
+        <QrGeneratorView state={qr} onChange={setQr} onBack={onCloseOrBack} />
+      )}
+      {appId === 'formatter' && (
+        <FormatterView
+          state={formatter}
+          onChange={setFormatter}
+          onBack={onCloseOrBack}
+          onSaveToVfs={handleSaveToVfs}
+          compactOs={compactOs}
+        />
+      )}
+      {appId === 'doctor' && (
+        <SecurityDoctorView
+          state={doctor}
+          onChange={setDoctor}
+          onBack={onCloseOrBack}
+          onOpenTermId={handleOpenTermId}
+          onScanComplete={handleDoctorScanProgress}
+          level={contentLevel}
+        />
+      )}
+      {appId === 'legal' && (
+        <LegalDoctorView
+          state={legal}
+          onChange={setLegal}
+          onBack={onCloseOrBack}
+          onOpenTermId={handleOpenTermId}
+        />
+      )}
+      {appId === 'learn' && (
+        <LearningView
+          state={learning}
+          level={contentLevel}
+          levelUpBanner={levelUpBanner}
+          onDismissLevelUp={() => setLevelUpBanner(null)}
+          onBack={onCloseOrBack}
+          onStartMission={handleStartMission}
+          onCompleteDaily={handleCompleteDaily}
+          onNavigateTool={handleNavigate}
+          onAnswerReview={handleAnswerReview}
+          onOpenTerm={handleOpenTerm}
+        />
+      )}
+      {appId === 'toolbox' && (
+        <ToolboxView
+          state={toolbox}
+          onChange={setToolbox}
+          level={viewLevel}
+          onBack={onCloseOrBack}
+          onSendToConverter={handleSendToConverter}
+          onSendToQrGenerator={handleSendToQrGenerator}
+          onOpenTermId={handleOpenTermId}
+          onNavigateTool={(tool) => handleNavigate(tool)}
+        />
+      )}
+      {appId === 'containment' && (
+        <ContainmentView
+          state={containment}
+          onChange={setContainment}
+          snapshot={contextSnapshot}
+          onBack={onCloseOrBack}
+          onExportBackup={handleExportBackup}
+          onEnterCalmMode={() => setContainment((prev) => ({...prev, calmMode: true}))}
+        />
+      )}
+      {appId === 'files' && (
+        <MyFilesView
+          onBack={onCloseOrBack}
+          latestDoctorScan={doctor.history[0] ?? null}
+          onOpenDoctor={() => handleNavigate('doctor')}
+          onSendToDoctor={handleSendFileToDoctor}
+          onSendToFormatter={handleSendFileToFormatter}
+          vfs={vfs}
+          onChangeVfs={setVfs}
+          initialVfsFileId={vfsInitialFileId}
+          onNotify={pushNotification}
+          compactOs={compactOs}
+        />
+      )}
+      {appId === 'bolsa' && <BolsaView onBack={onCloseOrBack} />}
+      {appId === 'settings' && (
+        <SettingsAdminView
+          onBack={onCloseOrBack}
+          desktopMode={osShellEnabled}
+          onToggleDesktopMode={handleToggleDesktopMode}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          onExportBackup={handleExportBackup}
+          externalToken={adminToken}
+          onAdminTokenChange={setAdminToken}
+          initialTabRequest={settingsTabRequest}
+          designPrefs={designPrefs}
+          customBgUrl={customBgUrl}
+          onUpdateDesignPrefs={handleUpdateDesignPrefs}
+          onUploadDesignBg={handleUploadDesignBg}
+          onRemoveDesignBg={handleRemoveDesignBg}
+          onResetDesign={handleResetDesign}
+          textScale={comfort.textScale}
+          onChangeTextScale={handleChangeTextScale}
+          onResetTextScale={handleResetTextScale}
+          density={osKernel.density}
+          onChangeDensity={handleChangeDensity}
+          compactOs={compactOs}
+        />
+      )}
+    </>
+  );
+
+  const showOsDesktop = osShellEnabled;
+  const focusedOsWin = osKernel.windows.find((w) => w.focused && w.state !== 'minimized');
+
   return (
     <ErrorBoundary>
     <div className="b3-app-enter relative flex min-h-dvh flex-col">
-      {/* Fondo fijo de cosmos con capa oscura protectora (55–65%) y lobo geométrico opcional */}
-      <div aria-hidden="true" className="cosmos-fixed-layer">
-        <img
-          src="/cosmos.webp"
-          alt=""
-          decoding="async"
-          loading="eager"
-          className="cosmos-fixed-img"
+      {showBootLoader && (
+        <OsBootLoader
+          onDone={() => setShowBootLoader(false)}
+          durationMs={1350}
+          label="Cargando Blue Codet OS…"
         />
+      )}
+
+      {/* Fondo fijo configurable (Cosmos, sólido, degradado o imagen WebP en IndexedDB) */}
+      <div aria-hidden="true" className="cosmos-fixed-layer">
+        {(designPrefs.bgType === 'cosmos' ||
+          (designPrefs.bgType === 'image' && !customBgUrl)) && (
+          <img
+            src="/cosmos.webp"
+            alt=""
+            decoding="async"
+            loading="eager"
+            className="cosmos-fixed-img"
+          />
+        )}
+        {designPrefs.bgType === 'image' && customBgUrl && (
+          <img
+            src={customBgUrl}
+            alt=""
+            decoding="async"
+            loading="eager"
+            className="cosmos-fixed-img"
+          />
+        )}
+        {designPrefs.bgType === 'solid' && (
+          <div
+            className="cosmos-fixed-surface"
+            style={{backgroundColor: designPrefs.bgSolidColor}}
+          />
+        )}
+        {designPrefs.bgType === 'gradient' && (
+          <div
+            className="cosmos-fixed-surface"
+            style={{backgroundImage: getGradientCss(designPrefs.bgGradientId)}}
+          />
+        )}
         <div className="cosmos-fixed-scrim" />
         <WolfOverlay
           visible={comfort.wolfOverlayEnabled}
@@ -824,6 +1129,166 @@ export default function App() {
         Saltar al contenido
       </a>
 
+      {showOsDesktop ? (
+        <Suspense fallback={<OsBootLoader compact label="Iniciando Blue Codet OS…" />}>
+          <div className="relative z-20 flex h-dvh flex-col overflow-hidden">
+            <OsTopBar
+              windows={osKernel.windows}
+              onFocusWindow={(id) => {
+                setOsKernel((prev) => focusOsWindow(prev, id));
+                setWinHistory((h) => {
+                  if (h.stack[h.idx] === id) return h;
+                  const next = [...h.stack.slice(0, h.idx + 1), id].slice(-12);
+                  return {stack: next, idx: next.length - 1};
+                });
+              }}
+              onCloseWindow={(id) => setOsKernel((prev) => closeOsWindow(prev, id))}
+              onGoHome={() => {
+                setOsKernel((prev) => ({
+                  ...prev,
+                  windows: prev.windows.map((w) => ({...w, state: 'minimized', focused: false})),
+                }));
+                setActiveView('home');
+              }}
+              canBack={winHistory.idx > 0}
+              canForward={winHistory.idx < winHistory.stack.length - 1}
+              onBack={() => {
+                const nextIdx = winHistory.idx - 1;
+                const targetId = winHistory.stack[nextIdx];
+                if (targetId) {
+                  setWinHistory((h) => ({...h, idx: nextIdx}));
+                  setOsKernel((prev) => focusOsWindow(prev, targetId));
+                }
+              }}
+              onForward={() => {
+                const nextIdx = winHistory.idx + 1;
+                const targetId = winHistory.stack[nextIdx];
+                if (targetId) {
+                  setWinHistory((h) => ({...h, idx: nextIdx}));
+                  setOsKernel((prev) => focusOsWindow(prev, targetId));
+                }
+              }}
+              isOnline={isOnline}
+              notifications={notifications}
+              onMarkNotificationsRead={() =>
+                setNotifications((prev) => prev.map((n) => ({...n, read: true})))
+              }
+              onClearNotifications={() => setNotifications([])}
+              onOpenPalette={() => toggleOverlay('palette')}
+              onOpenSettings={() => handleNavigate('settings')}
+              onToggleMobileMenu={() => setMobileNavOpen((v) => !v)}
+            />
+
+            <div className="flex min-h-0 flex-1 overflow-hidden">
+              <OsSidebar
+                activeApp={focusedOsWin?.appId ?? 'home'}
+                theme={theme}
+                onToggleTheme={handleToggleTheme}
+                density={osKernel.density}
+                onToggleDensity={handleToggleDensity}
+                wolfOverlayEnabled={comfort.wolfOverlayEnabled}
+                onToggleWolfOverlay={handleToggleWolfOverlay}
+                agentAwake={agentAwake}
+                level={viewLevel}
+                onLaunchApp={(id) => { setMobileNavOpen(false); handleNavigate(id); }}
+                onGoHome={() => {
+                  setMobileNavOpen(false);
+                  setOsKernel((prev) => ({
+                    ...prev,
+                    windows: prev.windows.map((w) => ({...w, state: 'minimized', focused: false})),
+                  }));
+                  setActiveView('home');
+                }}
+                onOpenSettingsTab={(tab) => {
+                  setMobileNavOpen(false);
+                  setSettingsTabRequest((prev) => ({tab, seq: (prev?.seq ?? 0) + 1}));
+                  handleNavigate('settings');
+                }}
+                onOpenPalette={() => { setMobileNavOpen(false); toggleOverlay('palette'); }}
+                onOpenBot={() => { setMobileNavOpen(false); setActiveOverlay('wolf'); }}
+                onExportBackup={handleExportBackup}
+                onReplayBoot={() => { setMobileNavOpen(false); setShowBootLoader(true); }}
+                onExitOsMode={() => { setMobileNavOpen(false); setOsShellEnabled(false); }}
+                mobileOpen={mobileNavOpen}
+                onCloseMobile={() => setMobileNavOpen(false)}
+              />
+
+              <main
+                id="contenido-principal"
+                ref={mainRef}
+                tabIndex={-1}
+                className="relative flex min-w-0 flex-1 flex-col overflow-hidden outline-none"
+              >
+                <OsDesktopCanvas
+                  windows={osKernel.windows}
+                  iconPositions={osKernel.iconPositions}
+                  onMoveIcon={handleMoveOsIcon}
+                  onLaunchApp={handleNavigate}
+                  onOpenBot={() => setActiveOverlay('wolf')}
+                  botGreetingOpen={botGreetingOpen}
+                  onDismissGreeting={() => setBotGreetingOpen(false)}
+                />
+
+                {osKernel.windows.map((win) => (
+                  <OsFloatingWindow
+                    key={win.id}
+                    win={win}
+                    onFocus={() => setOsKernel((prev) => focusOsWindow(prev, win.id))}
+                    onMove={(pos) => setOsKernel((prev) => moveOsWindow(prev, win.id, pos))}
+                    onResize={(size) => setOsKernel((prev) => resizeOsWindow(prev, win.id, size))}
+                    onSetMode={(mode: OsWindowStateMode) =>
+                      setOsKernel((prev) => setOsWindowMode(prev, win.id, mode))
+                    }
+                    onClose={() => setOsKernel((prev) => closeOsWindow(prev, win.id))}
+                  >
+                    <Suspense fallback={<ViewLoadingFallback view={win.appId} />}>
+                      {renderAppModule(
+                        win.appId,
+                        () => setOsKernel((prev) => setOsWindowMode(prev, win.id, 'minimized')),
+                        true,
+                      )}
+                    </Suspense>
+                  </OsFloatingWindow>
+                ))}
+              </main>
+            </div>
+
+            <OsDock
+              windows={osKernel.windows}
+              onLaunchApp={handleNavigate}
+              onFocusOrToggleWindow={(id) =>
+                setOsKernel((prev) => {
+                  const target = prev.windows.find((w) => w.id === id);
+                  if (!target) return prev;
+                  if (target.focused && target.state !== 'minimized') {
+                    return setOsWindowMode(prev, id, 'minimized');
+                  }
+                  return focusOsWindow(prev, id);
+                })
+              }
+              onCloseWindow={(id) => setOsKernel((prev) => closeOsWindow(prev, id))}
+              onUploadFile={(file) => {
+                if (!file) {
+                  handleNavigate('files');
+                  return;
+                }
+                void file.text().then((text) => {
+                  const res = vfsCreateFile(vfs, 'dir-codigo', file.name, text.slice(0, 120_000));
+                  setVfs(res.state);
+                  setVfsInitialFileId(res.file.id);
+                  handleNavigate('files');
+                  pushNotification('Archivo importado al VFS', `Se guardó «${file.name}» en Proyectos/Código.`);
+                }).catch(() => {
+                  pushNotification('Error al leer archivo', 'No se pudo importar ese archivo como texto.');
+                });
+              }}
+              onDownloadBackup={handleExportBackup}
+              onOpenPalette={() => toggleOverlay('palette')}
+            />
+          </div>
+        </Suspense>
+      ) : (
+      <>
       <div className="relative z-20">
         <AppHeader
           activeView={activeView}
@@ -843,7 +1308,7 @@ export default function App() {
           onSelectLevelMode={handleSelectLevelMode}
           showInstallButton={showInstallButton}
           onInstallClick={handleInstallClick}
-          desktopMode={desktopMode}
+          desktopMode={osShellEnabled}
           onToggleDesktopMode={handleToggleDesktopMode}
           activeOverlay={activeOverlay}
           onToggleOverlay={toggleOverlay}
@@ -866,13 +1331,13 @@ export default function App() {
       />
 
       <div className="flex min-w-0 flex-1">
-        {!desktopMode && (
-          <DesktopSidebar
-            activeView={activeView}
-            onNavigate={handleNavigate}
-            onOpenCommandPalette={() => toggleOverlay('palette')}
-          />
-        )}
+        <DesktopSidebar
+          activeView={activeView}
+          activeOverlay={activeOverlay}
+          onNavigate={handleNavigate}
+          onToggleApps={() => toggleOverlay('apps')}
+          onOpenCommandPalette={() => toggleOverlay('palette')}
+        />
 
         <main
           id="contenido-principal"
@@ -880,7 +1345,7 @@ export default function App() {
           tabIndex={-1}
           data-mode={activeView}
           data-b3={MODE_B3_MODEL[activeView]}
-          className={`mode-stage relative z-10 flex min-w-0 flex-1 flex-col outline-none${textScalePop > 0 ? ' b3-text-scale-pulse' : ''}${desktopMode ? ' pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]' : ' pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] sm:pb-20'}`}
+          className={`mode-stage relative z-10 flex min-w-0 flex-1 flex-col outline-none${textScalePop > 0 ? ' b3-text-scale-pulse' : ''} pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:pb-10`}
         >
         {activeMission && activeView === activeMission.targetView && (
           <ActiveMissionBanner
@@ -890,165 +1355,40 @@ export default function App() {
           />
         )}
 
-        {activeView === 'home' && !desktopMode && (
+        {activeView === 'home' && (
           <HomeView
             onSelectTool={handleNavigate}
             onExportBackup={handleExportBackup}
             onImportBackup={handleImportBackup}
             backupMessage={backupMessage}
             level={viewLevel}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            comfort={comfort}
+            onToggleSound={handleToggleSound}
+            onToggleMusic={handleToggleMusic}
+            onToggleWolfOverlay={handleToggleWolfOverlay}
+            onChangeTextScale={handleChangeTextScale}
+            onResetTextScale={handleResetTextScale}
+            onOpenSettingsTab={(tab) => {
+              setSettingsTabRequest((prev) => ({
+                tab,
+                seq: (prev?.seq ?? 0) + 1,
+              }));
+              handleNavigate('settings');
+            }}
           />
         )}
 
-        <Suspense fallback={<ViewLoadingFallback view={activeView} />}>
-          {activeView === 'home' && desktopMode && (
-            <DesktopHome
-              onSelectTool={handleNavigate}
-              onExportBackup={handleExportBackup}
-              onImportBackup={handleImportBackup}
-              backupMessage={backupMessage}
-              onExitDesktopMode={handleToggleDesktopMode}
-              openWindows={openWindows}
-              minimizedWindows={minimizedWindows}
-            />
-          )}
-        </Suspense>
-
         {activeView !== 'home' && (
           <Suspense fallback={<ViewLoadingFallback view={activeView} />}>
-            {(() => {
-              const viewContent = (
-                <>
-          {activeView === 'converter' && (
-            <ConverterView
-              state={converter}
-              onChange={setConverter}
-              onBack={() => handleNavigate('home')}
-            />
-          )}
-
-          {activeView === 'qr' && (
-            <QrGeneratorView
-              state={qr}
-              onChange={setQr}
-              onBack={() => handleNavigate('home')}
-            />
-          )}
-
-          {activeView === 'formatter' && (
-            <FormatterView
-              state={formatter}
-              onChange={setFormatter}
-              onBack={() => handleNavigate('home')}
-            />
-          )}
-
-          {activeView === 'doctor' && (
-            <SecurityDoctorView
-              state={doctor}
-              onChange={setDoctor}
-              onBack={() => handleNavigate('home')}
-              onOpenTermId={handleOpenTermId}
-              onScanComplete={handleDoctorScanProgress}
-              level={contentLevel}
-            />
-          )}
-
-          {activeView === 'legal' && (
-            <LegalDoctorView
-              state={legal}
-              onChange={setLegal}
-              onBack={() => handleNavigate('home')}
-              onOpenTermId={handleOpenTermId}
-            />
-          )}
-
-          {activeView === 'learn' && (
-            <LearningView
-              state={learning}
-              level={contentLevel}
-              levelUpBanner={levelUpBanner}
-              onDismissLevelUp={() => setLevelUpBanner(null)}
-              onBack={() => handleNavigate('home')}
-              onStartMission={handleStartMission}
-              onCompleteDaily={handleCompleteDaily}
-              onNavigateTool={handleNavigate}
-              onAnswerReview={handleAnswerReview}
-              onOpenTerm={handleOpenTerm}
-            />
-          )}
-
-          {activeView === 'toolbox' && (
-            <ToolboxView
-              state={toolbox}
-              onChange={setToolbox}
-              level={viewLevel}
-              onBack={() => handleNavigate('home')}
-              onSendToConverter={handleSendToConverter}
-              onSendToQrGenerator={handleSendToQrGenerator}
-              onOpenTermId={handleOpenTermId}
-              onNavigateTool={(tool) => handleNavigate(tool)}
-            />
-          )}
-
-          {activeView === 'containment' && (
-            <ContainmentView
-              state={containment}
-              onChange={setContainment}
-              snapshot={contextSnapshot}
-              onBack={() => handleNavigate('home')}
-              onExportBackup={handleExportBackup}
-              onEnterCalmMode={() => setContainment((prev) => ({...prev, calmMode: true}))}
-            />
-          )}
-
-          {activeView === 'files' && (
-            <MyFilesView
-              onBack={() => handleNavigate('home')}
-              latestDoctorScan={doctor.history[0] ?? null}
-              onOpenDoctor={() => handleNavigate('doctor')}
-              onSendToDoctor={handleSendFileToDoctor}
-              onSendToFormatter={handleSendFileToFormatter}
-            />
-          )}
-
-          {activeView === 'bolsa' && (
-            <BolsaView onBack={() => handleNavigate('home')} />
-          )}
-
-          {activeView === 'settings' && (
-            <SettingsAdminView
-              onBack={() => handleNavigate('home')}
-              desktopMode={desktopMode}
-              onToggleDesktopMode={handleToggleDesktopMode}
-              theme={theme}
-              onToggleTheme={handleToggleTheme}
-              onExportBackup={handleExportBackup}
-              externalToken={adminToken}
-              onAdminTokenChange={setAdminToken}
-              initialTabRequest={settingsTabRequest}
-            />
-          )}
-                </>
-              );
-              return desktopMode ? (
-                <DesktopWindowFrame
-                  view={activeView}
-                  maximized={windowMaximized}
-                  onMinimize={() => handleMinimizeWindow(activeView)}
-                  onToggleMaximize={() => setWindowMaximized((v) => !v)}
-                  onClose={() => handleCloseWindow(activeView)}
-                >
-                  {viewContent}
-                </DesktopWindowFrame>
-              ) : (
-                viewContent
-              );
-            })()}
+            {renderAppModule(activeView, () => handleNavigate('home'))}
           </Suspense>
         )}
         </main>
       </div>
+      </>
+      )}
 
       <TermModal term={activeTerm} onClose={() => setActiveTerm(null)} />
       <IOSInstallModal open={showIOSModal} onClose={() => setShowIOSModal(false)} />
@@ -1060,12 +1400,20 @@ export default function App() {
             onNavigate={handleNavigate}
             theme={theme}
             onToggleTheme={handleToggleTheme}
-            desktopMode={desktopMode}
+            desktopMode={showOsDesktop}
             onToggleDesktopMode={handleToggleDesktopMode}
             onToggleComfortBar={handleToggleComfortBar}
             musicEnabled={comfort.musicEnabled}
             onToggleMusic={handleToggleMusic}
             onExportBackup={handleExportBackup}
+            vfsFiles={vfs.nodes}
+            onOpenVfsFile={(fileId) => {
+              setVfsInitialFileId(fileId);
+              handleNavigate('files');
+            }}
+            density={osKernel.density}
+            onToggleDensity={handleToggleDensity}
+            onReplayBoot={() => setShowBootLoader(true)}
           />
         </Suspense>
       )}
@@ -1076,27 +1424,19 @@ export default function App() {
         onApplyUpdate={() => {
           void applyUpdate();
         }}
-        liftForTaskbar={desktopMode}
+        liftForTaskbar={showOsDesktop}
       />
 
-      {desktopMode && (
-        <Suspense fallback={null}>
-          <DesktopTaskbar
-            activeView={activeView}
-            openWindows={openWindows}
-            minimizedWindows={minimizedWindows}
-            onNavigate={handleNavigate}
-            onSelectWindow={handleSelectWindow}
-            onCloseWindow={handleCloseWindow}
-            theme={theme}
-            onToggleTheme={handleToggleTheme}
-            onExportBackup={handleExportBackup}
-            onExitDesktopMode={handleToggleDesktopMode}
-          />
-        </Suspense>
+      {!showOsDesktop && (
+        <MobileBottomNav
+          activeView={activeView}
+          activeOverlay={activeOverlay}
+          onNavigate={handleNavigate}
+          onToggleApps={() => toggleOverlay('apps')}
+        />
       )}
 
-      {!desktopMode && activeView !== 'settings' && (
+      {!showOsDesktop && activeView !== 'settings' && (
         <FloatingAgentLauncher
           awake={agentAwake}
           hidden={activeOverlay !== 'none'}
@@ -1108,9 +1448,10 @@ export default function App() {
         <BlueWolfCompanion
           activeView={activeView}
           agentAwake={agentAwake}
-          desktopMode={desktopMode}
+          desktopMode={showOsDesktop}
+          hideLauncher={false}
           adminActive={Boolean(adminToken)}
-          overlayBlocked={activeOverlay !== 'none' && activeOverlay !== 'wolf'}
+          overlayBlocked={showBootLoader || (activeOverlay !== 'none' && activeOverlay !== 'wolf')}
           dialogOpen={activeOverlay === 'wolf'}
           onDialogOpenChange={(open) => {
             setActiveOverlay((prev) => {
@@ -1136,7 +1477,7 @@ export default function App() {
       {storageWarning && (
         <div
           role="alert"
-          className={`fixed right-4 left-4 z-50 mx-auto flex max-w-lg flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-lg${desktopMode ? ' bottom-[calc(5rem+env(safe-area-inset-bottom,0px))]' : ' bottom-[calc(1rem+env(safe-area-inset-bottom,0px))]'}`}
+          className={`fixed right-4 left-4 z-50 mx-auto flex max-w-lg flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-lg${showOsDesktop ? ' bottom-[calc(5rem+env(safe-area-inset-bottom,0px))]' : ' bottom-[calc(1rem+env(safe-area-inset-bottom,0px))]'}`}
           style={{
             backgroundColor:
               storageWarning.kind === 'full' ? 'var(--danger-bg)' : 'var(--warning-bg)',

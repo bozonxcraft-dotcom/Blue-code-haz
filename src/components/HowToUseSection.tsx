@@ -18,7 +18,8 @@ type ToolGuideId =
   | 'containment'
   | 'toolbox'
   | 'learn'
-  | 'bolsa';
+  | 'bolsa'
+  | 'os';
 
 interface ToolGuideCard {
   id: ToolGuideId;
@@ -166,6 +167,18 @@ const GUIDE_CARDS: ReadonlyArray<ToolGuideCard> = [
     ],
     tip: 'Todo se calcula en el navegador sin librerías externas. Datos con fines educativos; no es asesoría financiera.',
   },
+  {
+    id: 'os',
+    targetView: 'settings',
+    name: '12. Blue Codet OS y Seguridad',
+    purpose: 'Guía del sistema de ventanas y reglas de seguridad.',
+    realExample: 'Cambiar de app o desbloquear el modo administrador.',
+    steps: [
+      'Menú ☰ o barra lateral y hexágono central para abrir apps.',
+      'Todo corre offline: no ejecuta .exe/.apk ni sube archivos sin permiso.',
+      'Admin protegido: toca 3 veces a Robetbot y valida la clave local.',
+    ],
+  },
 ];
 
 const GUIDE_ICON_META: Record<ToolGuideId, {iconId: CosmicToolIconId; cosmicPos: string}> = {
@@ -180,6 +193,7 @@ const GUIDE_ICON_META: Record<ToolGuideId, {iconId: CosmicToolIconId; cosmicPos:
   toolbox: {iconId: 'toolbox', cosmicPos: '78% 28%'},
   learn: {iconId: 'learn', cosmicPos: '62% 32%'},
   bolsa: {iconId: 'bolsa', cosmicPos: '58% 44%'},
+  os: {iconId: 'doctor', cosmicPos: '52% 40%'},
 };
 
 const CustomToolIcon: React.FC<{id: ToolGuideId}> = ({id}) => {

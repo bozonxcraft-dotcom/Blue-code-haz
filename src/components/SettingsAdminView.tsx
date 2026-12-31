@@ -1,4 +1,4 @@
-import React, {lazy, Suspense, useCallback, useEffect, useState} from 'react';
+import React, {lazy, Suspense, useCallback, useEffect, useRef, useState} from 'react';
 import {
   Activity,
   ArrowLeft,
@@ -13,6 +13,7 @@ import {
   GitBranch,
   Lock,
   LogOut,
+  Palette,
   Power,
   RefreshCw,
   Search,
@@ -40,6 +41,10 @@ const CloudSyncPanel = lazy(() =>
 const MascotSettingsPanel = lazy(() =>
   import('./MascotSettingsPanel').then((m) => ({default: m.MascotSettingsPanel})),
 );
+const DesignSettingsPanel = lazy(() =>
+  import('./DesignSettingsPanel').then((m) => ({default: m.DesignSettingsPanel})),
+);
+import type {DesignPrefs} from '../lib/designPrefs';
 import {
   agentClearMemories,
   agentCreateMemory,
@@ -81,7 +86,19 @@ interface SettingsAdminViewProps {
   onExportBackup?: () => void;
   externalToken?: string | null;
   onAdminTokenChange?: (token: string | null) => void;
-  initialTabRequest?: {tab: 'mascota'; seq: number} | null;
+  initialTabRequest?: {tab: 'mascota' | 'diseno'; seq: number} | null;
+  designPrefs?: DesignPrefs;
+  customBgUrl?: string | null;
+  onUpdateDesignPrefs?: (patch: Partial<DesignPrefs>) => void;
+  onUploadDesignBg?: (file: File) => Promise<void>;
+  onRemoveDesignBg?: () => Promise<void>;
+  onResetDesign?: () => Promise<void>;
+  textScale?: number;
+  onChangeTextScale?: (direction: -1 | 1) => void;
+  onResetTextScale?: () => void;
+  density?: 'comfortable' | 'compact';
+  onChangeDensity?: (density: 'comfortable' | 'compact') => void;
+  compactOs?: boolean;
 }
 
 type AdminTab =
@@ -124,6 +141,18 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
   externalToken = null,
   onAdminTokenChange,
   initialTabRequest = null,
+  designPrefs,
+  customBgUrl = null,
+  onUpdateDesignPrefs,
+  onUploadDesignBg,
+  onRemoveDesignBg,
+  onResetDesign,
+  textScale = 100,
+  onChangeTextScale,
+  onResetTextScale,
+  density = 'comfortable',
+  onChangeDensity,
+  compactOs = false,
 }) => {
   const [fullRepoMode, setFullRepoMode] = useState<boolean>(
     () => Boolean(externalToken) || loadFullRepoPref(),
@@ -136,18 +165,34 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
   const [tab, setTab] = useState<AdminTab>(() =>
     initialTabRequest?.tab === 'mascota' ? 'mascota' : 'chat',
   );
-  const [offlineTab, setOfflineTab] = useState<'resumen' | 'mascota' | 'bucle' | 'habilidades' | 'biblioteca' | 'practica' | 'nube'>(() =>
-    initialTabRequest?.tab === 'mascota' ? 'mascota' : 'resumen',
+  const [offlineTab, setOfflineTab] = useState<
+    'resumen' | 'diseno' | 'mascota' | 'bucle' | 'habilidades' | 'biblioteca' | 'practica' | 'nube'
+  >(() =>
+    initialTabRequest?.tab === 'diseno'
+      ? 'diseno'
+      : initialTabRequest?.tab === 'mascota'
+        ? 'mascota'
+        : 'resumen',
   );
   const [notice, setNotice] = useState<{type: 'ok' | 'error'; text: string} | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!initialTabRequest) return;
-    if (initialTabRequest.tab === 'mascota') {
+    if (initialTabRequest.tab === 'diseno') {
+      setOfflineTab('diseno');
+    } else if (initialTabRequest.tab === 'mascota') {
       setOfflineTab('mascota');
       setTab('mascota');
     }
   }, [initialTabRequest]);
+
+  useEffect(() => {
+    const el = contentRef.current;
+    if (el) el.scrollTop = 0;
+    const winBody = el?.closest('.bcos-win-body');
+    if (winBody) winBody.scrollTop = 0;
+  }, [offlineTab]);
 
   // Chat
   const [chatItems, setChatItems] = useState<ChatItem[]>([]);
@@ -463,8 +508,20 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
     }
   };
 
+  const OFFLINE_TABS = [
+    {id: 'resumen', label: 'Panel', group: 'Sistema', Icon: Power},
+    {id: 'diseno', label: 'Diseño', group: 'Sistema', Icon: Palette},
+    {id: 'mascota', label: 'Mascota', group: 'Sistema', Icon: Bot},
+    {id: 'nube', label: 'Nube', group: 'Sistema', Icon: Cloud},
+    {id: 'bucle', label: 'Bucle / Tools', group: 'Agente', Icon: Activity},
+    {id: 'habilidades', label: 'Habilidades', group: 'Agente', Icon: Sparkles},
+    {id: 'biblioteca', label: 'Biblioteca', group: 'Agente', Icon: BookOpen},
+    {id: 'practica', label: 'Práctica', group: 'Agente', Icon: FlaskConical},
+  ] as const;
+
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 sm:py-7">
+    <div className={compactOs ? 'bcos-fill w-full' : 'mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 sm:py-7'}>
+      {!compactOs && (
       <header
         className="cosmic-header-banner rounded-2xl p-4 sm:px-5 sm:py-4"
         style={{'--cosmic-pos': '54% 44%'} as React.CSSProperties}
@@ -516,49 +573,78 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
           </button>
         </div>
       </header>
+      )}
 
-      {/* Estado dormido / sin servidor local en pestañas limpias */}
+      {/* Estado dormido / sin servidor local: 2 paneles en OS, pestañas horizontales en clásico/móvil */}
       {(!fullRepoMode || !status.available) && (
-        <div className="mt-4 space-y-4">
+        <div className={compactOs ? 'bcos-split-cfg bcos-fill grid' : 'mt-4 space-y-4'}>
           <nav
             role="tablist"
             aria-label="Secciones de Ajustes y Agente"
-            className="b3-hstrip flex gap-1.5 rounded-2xl p-1.5"
-            style={{backgroundColor: 'var(--bg-subtle)'}}
+            className={compactOs ? 'bcos-rail flex flex-col justify-between border-b p-2 sm:border-r sm:border-b-0' : 'b3-hstrip flex gap-1.5 rounded-2xl p-1.5'}
+            style={compactOs ? undefined : {backgroundColor: 'var(--bg-subtle)'}}
           >
-            {(
-              [
-                {id: 'resumen', label: '1. Panel', Icon: Power},
-                {id: 'mascota', label: '2. Mascota', Icon: Bot},
-                {id: 'bucle', label: '3. Bucle / Tools', Icon: Activity},
-                {id: 'habilidades', label: '4. Habilidades', Icon: Sparkles},
-                {id: 'biblioteca', label: '5. Biblioteca', Icon: BookOpen},
-                {id: 'practica', label: '6. Práctica', Icon: FlaskConical},
-                {id: 'nube', label: '7. Nube', Icon: Cloud},
-              ] as const
-            ).map(({id, label, Icon}) => {
-              const active = offlineTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setOfflineTab(id)}
-                  className={`b3-tab-btn flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap sm:text-sm ${FOCUS_RING}`}
-                  style={{
-                    backgroundColor: active ? 'var(--accent)' : 'transparent',
-                    color: active ? '#FFFFFF' : 'var(--text-secondary)',
-                  }}
-                >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {label}
-                </button>
-              );
-            })}
+            {compactOs ? (
+              <div className="bcos-cfg-nav">
+                {(['Sistema', 'Agente'] as const).map((group) => (
+                  <div key={group} className="bcos-cfg-grp">
+                    <p className="hidden px-2 pb-0.5 text-[11px] font-semibold sm:block" style={{color: 'var(--text-muted)'}}>{group}</p>
+                    {OFFLINE_TABS.filter((t) => t.group === group).map(({id, label, Icon}) => {
+                      const active = offlineTab === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setOfflineTab(id)}
+                          className={`bcos-row shrink-0 whitespace-nowrap ${FOCUS_RING} ${active ? 'bcos-row--on' : ''}`}
+                        >
+                          <Icon className="h-3.5 w-3.5 shrink-0" style={{color: active ? '#38BDF8' : undefined}} aria-hidden="true" />
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              OFFLINE_TABS.map(({id, label, Icon}) => {
+                const active = offlineTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setOfflineTab(id)}
+                    className={`b3-tab-btn flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap sm:text-sm ${FOCUS_RING}`}
+                    style={{
+                      backgroundColor: active ? 'var(--accent)' : 'transparent',
+                      color: active ? 'var(--accent-fg, #FFFFFF)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {label}
+                  </button>
+                );
+              })
+            )}
+
+            {compactOs && (
+              <button
+                type="button"
+                onClick={() => handleToggleFullRepo(!fullRepoMode)}
+                aria-pressed={fullRepoMode}
+                className={`bcos-act mt-2 hidden min-h-[34px] w-full justify-center sm:inline-flex ${fullRepoMode ? 'bcos-act--pri' : ''} ${FOCUS_RING}`}
+              >
+                <Power className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">Repo: {fullRepoMode ? 'Activo' : 'Dormido'}</span>
+              </button>
+            )}
           </nav>
 
-          <div key={offlineTab} className="b3-panel-in">
+          <div ref={contentRef} key={offlineTab} className={`b3-panel-in ${compactOs ? 'bcos-cfg-body min-w-0 p-3.5' : ''}`}>
             {offlineTab === 'resumen' && (
               <div className="space-y-4">
                 <SettingsControlPanel
@@ -637,6 +723,32 @@ export const SettingsAdminView: React.FC<SettingsAdminViewProps> = ({
                 </div>
               </section>
               </div>
+            )}
+
+            {offlineTab === 'diseno' && designPrefs && onUpdateDesignPrefs && onUploadDesignBg && onRemoveDesignBg && onResetDesign && (
+              <Suspense
+                fallback={
+                  <div className="bc-glass-panel rounded-2xl p-6 text-center text-sm" style={{color: 'var(--text-secondary)'}}>
+                    Cargando ajustes de diseño…
+                  </div>
+                }
+              >
+                <DesignSettingsPanel
+                  prefs={designPrefs}
+                  customBgUrl={customBgUrl}
+                  theme={theme ?? 'dark'}
+                  onToggleTheme={onToggleTheme}
+                  textScale={textScale}
+                  onChangeTextScale={onChangeTextScale}
+                  onResetTextScale={onResetTextScale}
+                  onUpdatePrefs={onUpdateDesignPrefs}
+                  onUploadImage={onUploadDesignBg}
+                  onRemoveImage={onRemoveDesignBg}
+                  onResetDesign={onResetDesign}
+                  density={density}
+                  onChangeDensity={onChangeDensity}
+                />
+              </Suspense>
             )}
 
             {offlineTab === 'mascota' && (

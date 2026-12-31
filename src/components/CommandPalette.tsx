@@ -1,16 +1,21 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   Download,
+  FileCode2,
   Home,
+  LayoutGrid,
   Monitor,
   Moon,
   Music,
+  Play,
   Search,
   Settings,
   SlidersHorizontal,
   Sun,
   X,
 } from 'lucide-react';
+import type {OsDensity} from '../lib/osKernel';
+import type {VfsNode} from '../lib/vfs';
 import type {ThemeMode} from '../lib/storage';
 import {useDialogA11y} from '../lib/useDialogA11y';
 import {MENU_GROUPS, type AppView} from './AppHeader';
@@ -21,7 +26,7 @@ interface CommandItem {
   label: string;
   hint: string;
   keywords: string;
-  group: 'Herramientas' | 'Acciones rápidas';
+  group: 'Herramientas' | 'Archivos VFS' | 'Acciones rápidas';
   icon: React.ReactNode;
   run: () => void;
 }
@@ -38,6 +43,11 @@ export interface CommandPaletteProps {
   musicEnabled: boolean;
   onToggleMusic: () => void;
   onExportBackup: () => void;
+  vfsFiles?: VfsNode[];
+  onOpenVfsFile?: (fileId: string) => void;
+  density?: OsDensity;
+  onToggleDensity?: () => void;
+  onReplayBoot?: () => void;
 }
 
 function normalize(text: string): string {
@@ -59,6 +69,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   musicEnabled,
   onToggleMusic,
   onExportBackup,
+  vfsFiles = [],
+  onOpenVfsFile,
+  density = 'comfortable',
+  onToggleDensity,
+  onReplayBoot,
 }) => {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -160,19 +175,64 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         icon: <Download className="h-4 w-4" aria-hidden="true" />,
         run: onExportBackup,
       },
+      ...(onToggleDensity
+        ? [
+            {
+              id: 'act-density',
+              label: density === 'compact' ? 'Cambiar a densidad cómoda' : 'Cambiar a densidad compacta',
+              hint: 'Sistema',
+              keywords: 'densidad compacta comoda espacio interfaz',
+              group: 'Acciones rápidas' as const,
+              icon: <LayoutGrid className="h-4 w-4" aria-hidden="true" />,
+              run: onToggleDensity,
+            },
+          ]
+        : []),
+      ...(onReplayBoot
+        ? [
+            {
+              id: 'act-boot',
+              label: 'Reproducir pantalla de carga Blue Codet OS',
+              hint: 'Sistema',
+              keywords: 'carga animacion inicio boot logo os',
+              group: 'Acciones rápidas' as const,
+              icon: <Play className="h-4 w-4" aria-hidden="true" />,
+              run: onReplayBoot,
+            },
+          ]
+        : []),
     ];
 
-    return [...toolItems, ...quickItems];
+    const vfsItems: CommandItem[] = onOpenVfsFile
+      ? vfsFiles
+          .filter((n) => n.type === 'file')
+          .map((file) => ({
+            id: `vfs-${file.id}`,
+            label: file.name,
+            hint: 'Archivo VFS',
+            keywords: `${file.name} vfs archivo codigo ${file.language ?? ''}`,
+            group: 'Archivos VFS' as const,
+            icon: <FileCode2 className="h-4 w-4" aria-hidden="true" />,
+            run: () => onOpenVfsFile(file.id),
+          }))
+      : [];
+
+    return [...toolItems, ...vfsItems, ...quickItems];
   }, [
+    density,
     desktopMode,
     musicEnabled,
     onExportBackup,
     onNavigate,
+    onOpenVfsFile,
+    onReplayBoot,
     onToggleComfortBar,
+    onToggleDensity,
     onToggleDesktopMode,
     onToggleMusic,
     onToggleTheme,
     theme,
+    vfsFiles,
   ]);
 
   const filtered = useMemo(() => {

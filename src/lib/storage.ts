@@ -294,11 +294,10 @@ export function loadTheme(): ThemeMode {
   try {
     const saved = getLocalItem(KEYS.theme);
     if (saved === 'light' || saved === 'dark') return saved;
-    if (window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
   } catch {
-    // Fallback to calm light theme when storage is unavailable
+    // Fallback to dark console theme when storage is unavailable
   }
-  return 'light';
+  return 'dark';
 }
 
 export function saveTheme(theme: ThemeMode): void {

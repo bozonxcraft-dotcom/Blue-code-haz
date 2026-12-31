@@ -125,7 +125,7 @@ export const FloatingAgentLauncher: React.FC<FloatingAgentLauncherProps> = ({
         : 'Abrir vista previa de Blogguer últimax (dormido, sin conectar al PC)'
     }
     title={awake ? 'Blogguer últimax listo · abrir' : 'Blogguer últimax dormido · ver vista previa'}
-    className={`bc-glass-panel fixed right-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-30 flex min-h-[48px] items-center gap-2 px-2.5 py-1.5 text-left transition-all duration-150 hover:border-[var(--bc-glass-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:right-5 sm:bottom-5 sm:px-3 ${
+    className={`bc-glass-panel fixed right-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-30 flex min-h-[48px] items-center gap-2 px-2.5 py-1.5 text-left transition-all duration-150 hover:border-[var(--bc-glass-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:right-5 lg:bottom-5 sm:px-3 ${
       hidden ? 'pointer-events-none scale-95 opacity-0' : 'opacity-100'
     }`}
     style={{
